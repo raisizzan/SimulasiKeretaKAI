@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KAI Train Simulator 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100vw; height: 100vh; height: 100dvh;
+      overflow: hidden; background: #070b14; color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+    #viewport3d {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+      touch-action: none; cursor: grab;
+    }
+    #viewport3d:active { cursor: grabbing; }
+    .glass {
+      background: rgba(10, 16, 30, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .btn-ui { transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease; }
+    .btn-ui:active { transform: scale(0.95); }
+    .chip-active {
+      background: rgba(242, 101, 34, 0.94) !important;
+      color: #ffffff !important;
+      border-color: rgba(255, 255, 255, 0.45) !important;
+    }
+    .card-active {
+      border-color: #f26522 !important;
+      background: rgba(242, 101, 34, 0.18) !important;
+      box-shadow: 0 0 0 1px rgba(242, 101, 34, 0.65);
+    }
+    input[type="range"].kai-slider {
+      -webkit-appearance: none; appearance: none;
+      height: 6px; border-radius: 999px; background: rgba(255,255,255,0.22); outline: none;
+    }
+    input[type="range"].kai-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #f26522; border: 2px solid #fff; cursor: pointer;
+    }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+    .toast-anim { animation: fadeSlide 0.22s ease-out forwards; }
+    @keyframes hornPulse {
+      0% { box-shadow: 0 0 0 0 rgba(242, 101, 34, 0.85); }
+      70% { box-shadow: 0 0 0 18px rgba(242, 101, 34, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(242, 101, 34, 0); }
+    }
+    .horn-active {
+      animation: hornPulse 0.55s infinite;
+      background: linear-gradient(135deg, #f26522, #f59e0b) !important;
+      border-color: #fde68a !important;
+    }
+    select.kai-select {
+      background: rgba(15, 23, 42, 0.94); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 0.65rem; outline: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Canvas 3D -->
+  <div id="viewport3d"></div>
+
+  <!-- Fallback WebGL -->
+  <div id="webglFallback" class="fixed inset-0 z-[100] hidden items-center justify-center p-6 bg-slate-950 text-center">
+    <div class="glass rounded-3xl p-8 max-w-md w-full shadow-2xl">
+      <div class="text-5xl mb-3">🚆</div>
+      <h2 class="text-2xl font-extrabold text-white">WebGL Tidak Tersedia</h2>
+      <p class="text-sm text-slate-300 mt-2">Browser Anda belum mendukung WebGL untuk menampilkan <strong>KAI Train Simulator 3D</strong>.</p>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col items-center gap-2 px-4 w-full max-w-md"></div>
+
+  <!-- =======================================================================
+       MENU UTAMA (HALAMAN DEPAN DENGAN ILUSTRASI SVG AKURAT)
+  ======================================================================== -->
+  <div id="splashOverlay" class="fixed inset-0 z-50 flex flex-col items-center justify-between py-4 px-3 sm:px-6 bg-gradient-to-t from-slate-950/94 via-slate-950/42 to-slate-950/60 overflow-y-auto">
+    <!-- Top bar -->
+    <div class="w-full max-w-6xl flex flex-wrap items-center justify-between gap-2">
+      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-orange-400">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Closed Loop 7 Stasiun &bull; 60 FPS Optimized</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btnMusicMenu" class="glass btn-ui px-3 py-1.5 rounded-full text-[11px] font-bold text-white flex items-center gap-1.5 cursor-pointer">
+          <span id="musicMenuIcon">🎵</span><span id="musicMenuText">Musik: OFF</span>
+        </button>
+        <button id="btnNextTrackMenu" class="glass btn-ui px-2.5 py-1.5 rounded-full text-[11px] font-bold text-slate-200 cursor-pointer" title="Ganti Lagu">⏭️</button>
+      </div>
+    </div>
+
+    <!-- Center Card -->
+    <div class="w-full max-w-5xl text-center my-auto py-2">
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-2xl">
+        KAI Train Simulator <span class="text-[#f26522]">3D</span>
+      </h1>
+      <p class="text-[11px] sm:text-xs text-slate-200/90 mt-1">
+        Gambir &rarr; Jatinegara &rarr; Bekasi &rarr; Cikarang &rarr; Bandung &rarr; Yogyakarta &rarr; Surabaya Gubeng &circlearrowleft; Gambir
+      </p>
+
+      <div class="glass rounded-3xl p-3.5 sm:p-5 mt-3 text-left space-y-3 shadow-2xl">
+        <!-- 1. Pilihan Lokomotif / KRL dengan Gambar SVG -->
+        <div>
+          <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-2">1. Pilih Lokomotif / KRL</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            <!-- CC 206 -->
+            <button data-menu-train="cc206" class="menu-train-btn card-active btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <rect x="6" y="48" width="168" height="7" rx="2" fill="#1e293b"/>
+                  <polygon points="8,48 18,48 14,58 6,58" fill="#dc2626"/>
+                  <polygon points="162,48 172,48 174,58 166,58" fill="#dc2626"/>
+                  <rect x="14" y="16" width="32" height="32" rx="4" fill="#f1f5f9"/>
+                  <rect x="134" y="16" width="32" height="32" rx="4" fill="#f1f5f9"/>
+                  <rect x="44" y="20" width="92" height="28" fill="#f1f5f9"/>
+                  <rect x="14" y="34" width="152" height="12" fill="#f26522"/>
+                  <rect x="18" y="20" width="12" height="11" rx="1" fill="#0f172a"/>
+                  <rect x="150" y="20" width="12" height="11" rx="1" fill="#0f172a"/>
+                  <text x="90" y="32" font-size="11" font-weight="900" text-anchor="middle" fill="#0f2957" font-family="Arial">K<tspan fill="#f26522">A</tspan>I</text>
+                  <circle cx="32" cy="56" r="5" fill="#475569"/><circle cx="48" cy="56" r="5" fill="#475569"/><circle cx="64" cy="56" r="5" fill="#475569"/>
+                  <circle cx="116" cy="56" r="5" fill="#475569"/><circle cx="132" cy="56" r="5" fill="#475569"/><circle cx="148" cy="56" r="5" fill="#475569"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">CC 206 13 73</div>
+              <div class="text-[9px] text-slate-300">Kabin Ganda Putih-Oranye</div>
+            </button>
+            <!-- CC 203 -->
+            <button data-menu-train="cc203" class="menu-train-btn btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <rect x="8" y="48" width="164" height="7" rx="2" fill="#1e293b"/>
+                  <polygon points="154,48 169,48 172,58 156,58" fill="#dc2626"/>
+                  <polygon points="16,18 142,18 166,48 16,48" fill="#f1f5f9"/>
+                  <rect x="16" y="34" width="141" height="6" fill="#1d4ed8"/>
+                  <rect x="16" y="42" width="146" height="3" fill="#0f2957"/>
+                  <polygon points="122,22 140,22 152,33 122,33" fill="#0f172a"/>
+                  <text x="72" y="33" font-size="11" font-weight="900" text-anchor="middle" fill="#0f2957" font-family="Arial">K<tspan fill="#f26522">A</tspan>I</text>
+                  <circle cx="34" cy="56" r="5" fill="#475569"/><circle cx="50" cy="56" r="5" fill="#475569"/><circle cx="66" cy="56" r="5" fill="#475569"/>
+                  <circle cx="116" cy="56" r="5" fill="#475569"/><circle cx="132" cy="56" r="5" fill="#475569"/><circle cx="148" cy="56" r="5" fill="#475569"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">CC 203 02 03</div>
+              <div class="text-[9px] text-slate-300">Hidung Miring Livery Biru</div>
+            </button>
+            <!-- CC 201 -->
+            <button data-menu-train="cc201" class="menu-train-btn btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <rect x="8" y="47" width="164" height="7" rx="2" fill="#0f766e"/>
+                  <polygon points="154,48 169,48 172,58 156,58" fill="#dc2626"/>
+                  <rect x="16" y="21" width="100" height="26" fill="#f1f5f9"/>
+                  <rect x="114" y="13" width="30" height="34" rx="2" fill="#f1f5f9"/>
+                  <rect x="144" y="29" width="22" height="18" rx="3" fill="#f1f5f9"/>
+                  <rect x="16" y="34" width="150" height="10" fill="#f26522"/>
+                  <rect x="118" y="17" width="20" height="10" fill="#0f172a"/>
+                  <text x="66" y="32" font-size="11" font-weight="900" text-anchor="middle" fill="#0f2957" font-family="Arial">K<tspan fill="#f26522">A</tspan>I</text>
+                  <circle cx="34" cy="56" r="5" fill="#475569"/><circle cx="50" cy="56" r="5" fill="#475569"/><circle cx="66" cy="56" r="5" fill="#475569"/>
+                  <circle cx="116" cy="56" r="5" fill="#475569"/><circle cx="132" cy="56" r="5" fill="#475569"/><circle cx="148" cy="56" r="5" fill="#475569"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">CC 201 89 16</div>
+              <div class="text-[9px] text-slate-300">Skirt Hijau Toska GE U18C</div>
+            </button>
+            <!-- KRL JR 205 -->
+            <button data-menu-train="krl" class="menu-train-btn btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <line x1="10" y1="7" x2="170" y2="7" stroke="#64748b" stroke-width="1.5"/>
+                  <polyline points="68,17 78,7 88,17" fill="none" stroke="#94a3b8" stroke-width="2"/>
+                  <rect x="14" y="17" width="152" height="32" rx="4" fill="#cbd5e1"/>
+                  <rect x="14" y="34" width="152" height="6" fill="#dc2626"/>
+                  <rect x="14" y="40" width="152" height="2" fill="#ffffff"/>
+                  <rect x="146" y="19" width="18" height="22" rx="2" fill="#090d16"/>
+                  <text x="155" y="29" font-size="6" fill="#fb923c" text-anchor="middle" font-weight="700">12SF</text>
+                  <polygon points="152,49 169,49 167,58 150,58" fill="#dc2626"/>
+                  <rect x="30" y="24" width="22" height="10" fill="#1e293b"/><rect x="64" y="24" width="22" height="10" fill="#1e293b"/><rect x="98" y="24" width="22" height="10" fill="#1e293b"/>
+                  <rect x="64" y="49" width="38" height="7" fill="#0284c7"/>
+                  <circle cx="36" cy="56" r="4.5" fill="#475569"/><circle cx="50" cy="56" r="4.5" fill="#475569"/>
+                  <circle cx="122" cy="56" r="4.5" fill="#475569"/><circle cx="136" cy="56" r="4.5" fill="#475569"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">KRL JR 205</div>
+              <div class="text-[9px] text-slate-300">12SF Jakarta Kota</div>
+            </button>
+            <!-- Uap Heritage -->
+            <button data-menu-train="steam" class="menu-train-btn btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer col-span-2 sm:col-span-1">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <rect x="12" y="24" width="50" height="24" fill="#1e293b"/>
+                  <rect x="66" y="16" width="32" height="32" fill="#0f172a"/>
+                  <rect x="74" y="20" width="16" height="10" fill="#fbbf24"/>
+                  <rect x="98" y="26" width="60" height="20" rx="5" fill="#0f172a"/>
+                  <rect x="142" y="12" width="10" height="15" fill="#0f172a"/>
+                  <rect x="116" y="19" width="12" height="8" rx="4" fill="#d97706"/>
+                  <rect x="66" y="45" width="96" height="5" fill="#dc2626"/>
+                  <circle cx="28" cy="56" r="5" fill="#dc2626"/><circle cx="48" cy="56" r="5" fill="#dc2626"/>
+                  <circle cx="88" cy="52" r="8" fill="#dc2626"/><circle cx="110" cy="52" r="8" fill="#dc2626"/><circle cx="132" cy="52" r="8" fill="#dc2626"/>
+                  <line x1="88" y1="52" x2="132" y2="52" stroke="#e2e8f0" stroke-width="2.5"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">Uap Heritage</div>
+              <div class="text-[9px] text-slate-300">Boiler &amp; Batang Piston</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Pilihan Badan Gerbong (Rolling Stock) dengan SVG -->
+        <div>
+          <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1.5">2. Pilih Badan Gerbong (Rolling Stock)</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-menu-wagon="passenger" class="menu-wagon-btn card-active btn-ui p-2 rounded-xl bg-white/5 border border-white/15 flex items-center gap-2 text-left cursor-pointer">
+              <svg viewBox="0 0 80 34" class="w-14 h-7 shrink-0 bg-slate-900/70 rounded p-0.5">
+                <rect x="4" y="6" width="72" height="19" rx="2" fill="#cbd5e1"/>
+                <rect x="4" y="16" width="72" height="4" fill="#f26522"/>
+                <rect x="10" y="9" width="12" height="5" fill="#0f172a"/><rect x="26" y="9" width="12" height="5" fill="#0f172a"/><rect x="42" y="9" width="12" height="5" fill="#0f172a"/><rect x="58" y="9" width="12" height="5" fill="#0f172a"/>
+                <circle cx="18" cy="28" r="3" fill="#64748b"/><circle cx="62" cy="28" r="3" fill="#64748b"/>
+              </svg>
+              <div>
+                <div class="text-[11px] font-bold text-white leading-tight">Penumpang</div>
+                <div class="text-[9px] text-slate-300 hidden sm:block">Stainless KAI Eksekutif</div>
+              </div>
+            </button>
+            <button data-menu-wagon="container" class="menu-wagon-btn btn-ui p-2 rounded-xl bg-white/5 border border-white/15 flex items-center gap-2 text-left cursor-pointer">
+              <svg viewBox="0 0 80 34" class="w-14 h-7 shrink-0 bg-slate-900/70 rounded p-0.5">
+                <rect x="4" y="21" width="72" height="4" fill="#334155"/>
+                <rect x="7" y="6" width="32" height="15" fill="#0284c7"/>
+                <rect x="41" y="6" width="32" height="15" fill="#dc2626"/>
+                <circle cx="18" cy="28" r="3" fill="#64748b"/><circle cx="62" cy="28" r="3" fill="#64748b"/>
+              </svg>
+              <div>
+                <div class="text-[11px] font-bold text-white leading-tight">Kargo Container</div>
+                <div class="text-[9px] text-slate-300 hidden sm:block">Peti Kemas 20ft</div>
+              </div>
+            </button>
+            <button data-menu-wagon="coal" class="menu-wagon-btn btn-ui p-2 rounded-xl bg-white/5 border border-white/15 flex items-center gap-2 text-left cursor-pointer">
+              <svg viewBox="0 0 80 34" class="w-14 h-7 shrink-0 bg-slate-900/70 rounded p-0.5">
+                <polygon points="8,11 72,11 66,24 14,24" fill="#334155"/>
+                <polygon points="10,11 25,5 40,9 55,4 70,11" fill="#090d16"/>
+                <circle cx="18" cy="28" r="3" fill="#64748b"/><circle cx="62" cy="28" r="3" fill="#64748b"/>
+              </svg>
+              <div>
+                <div class="text-[11px] font-bold text-white leading-tight">Batu Bara</div>
+                <div class="text-[9px] text-slate-300 hidden sm:block">Hopper Babaranjang</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Mode, Waktu, Cuaca, Grafis -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div>
+            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">Mode</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button data-menu-mode="masinis" class="menu-mode-btn chip-active btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] font-bold text-white cursor-pointer">Masinis</button>
+              <button data-menu-mode="npc" class="menu-mode-btn btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] font-bold text-white cursor-pointer">Auto NPC</button>
+            </div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">Waktu</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button data-menu-time="pagi" class="menu-time-btn chip-active btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Pagi</button>
+              <button data-menu-time="senja" class="menu-time-btn btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Senja</button>
+              <button data-menu-time="malam" class="menu-time-btn btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Malam</button>
+            </div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">Cuaca</div>
+            <select id="menuWeatherSelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+              <option value="cerah">☀️ Cerah</option>
+              <option value="berawan">☁️ Berawan</option>
+              <option value="hujan">🌧️ Hujan (Rintik 3D)</option>
+              <option value="kabut">🌫️ Berkabut</option>
+            </select>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">Kualitas Grafis</div>
+            <select id="menuQualitySelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+              <option value="low">Rendah (Super Ringan)</option>
+              <option value="med" selected>Sedang (Rekomendasi 60 FPS)</option>
+              <option value="high">Tinggi (Detail Maksimal)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button id="btnStart" class="btn-ui mt-3.5 px-12 py-3 rounded-2xl font-extrabold text-sm sm:text-base tracking-wider text-white bg-gradient-to-r from-[#f26522] to-amber-500 hover:from-orange-500 hover:to-yellow-500 shadow-2xl shadow-orange-600/40 border border-white/25 cursor-pointer">
+        MULAI PERJALANAN
+      </button>
+    </div>
+
+    <div class="text-[10px] sm:text-[11px] text-slate-300/80 text-center">
+      <span class="font-mono-tech text-white">Esc</span> Menu &bull; <span class="font-mono-tech text-white">W/S</span> Gas &bull; <span class="font-mono-tech text-white">B</span> Rem &bull; <span class="font-mono-tech text-white">R</span> Arah &bull; <span class="font-mono-tech text-white">P</span> Pintu &bull; <span class="font-mono-tech text-white">H/Spasi</span> Klakson &bull; <span class="font-mono-tech text-white">C</span> Kamera
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       TOP HUD SAAT BERMAIN (TOMBOL MENU, FPS, RUTE)
+  ======================================================================== -->
+  <header id="hudTop" class="fixed top-0 left-0 right-0 z-30 p-2 sm:p-2.5 hidden pointer-events-none">
+    <div class="max-w-[1460px] mx-auto flex items-center justify-between gap-2 pointer-events-auto">
+      <div class="flex items-center gap-1.5">
+        <button id="btnOpenMenu" class="glass btn-ui px-3 py-1.5 rounded-xl text-xs font-extrabold text-white border border-orange-400/50 shadow-lg flex items-center gap-1.5 cursor-pointer hover:bg-white/10">
+          <span>☰</span><span>MENU</span>
+        </button>
+        <div class="glass px-2.5 py-1.5 rounded-xl text-[10px] font-mono-tech font-bold text-emerald-400">
+          FPS: <span id="fpsCounter">60</span>
+        </div>
+      </div>
+
+      <div class="glass rounded-xl px-3 py-1.5 shadow-lg flex-1 max-w-md hidden sm:block">
+        <div class="flex items-center justify-between text-[11px]">
+          <div class="font-bold text-white truncate">
+            <span id="hudCurrSt" class="text-slate-300">Gambir</span>
+            <span class="text-orange-400 mx-1">&rarr;</span>
+            <span id="hudNextSt" class="text-emerald-400">Jatinegara</span>
+          </div>
+          <div class="flex items-center gap-2 font-mono-tech shrink-0">
+            <span id="hudDist" class="text-white font-bold">0 m</span>
+            <span class="text-amber-400 font-bold">★ <span id="hudScore">0</span></span>
+          </div>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+          <div id="hudRouteBar" class="h-full bg-gradient-to-r from-[#0f2957] via-[#f26522] to-emerald-400" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btnCamera" class="glass btn-ui px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-lg flex items-center gap-1 cursor-pointer">
+          <span>🎥</span><span id="camLabel">Kejar</span>
+        </button>
+        <div class="glass px-2.5 py-1.5 rounded-xl text-[10px] font-bold text-amber-300 hidden md:flex items-center gap-1">
+          <span>★</span><span id="hudScoreAlt">0</span>
+        </div>
+      </div>
+    </div>
+    <!-- Mobile compact route bar -->
+    <div class="sm:hidden mt-1.5 glass rounded-xl px-2.5 py-1 flex items-center justify-between text-[10px] pointer-events-auto">
+      <span class="font-bold text-white truncate"><span id="hudCurrStM">Gambir</span> &rarr; <span id="hudNextStM" class="text-emerald-400">Jatinegara</span></span>
+      <span id="hudDistM" class="font-mono-tech text-orange-300 font-bold">0 m</span>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       PAUSE MENU MODAL (RESUME, SETTINGS, KEMBALI KE MENU AWAL)
+  ======================================================================== -->
+  <div id="pauseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="glass rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h2 class="text-xl font-extrabold text-white">Menu Permainan</h2>
+          <p class="text-[11px] text-amber-300 font-semibold">Permainan Dijeda (PAUSED)</p>
+        </div>
+        <button id="btnClosePauseX" class="btn-ui w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+
+      <button id="btnResume" class="btn-ui w-full py-3 rounded-xl font-extrabold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg cursor-pointer">
+        ▶ Lanjutkan (Resume)
+      </button>
+
+      <!-- Settings Panel -->
+      <div class="bg-white/5 border border-white/10 rounded-2xl p-3.5 space-y-3">
+        <div class="text-[10px] uppercase tracking-widest font-bold text-orange-400">Pengaturan (Settings)</div>
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div>
+            <label class="block text-[10px] text-slate-300 font-bold mb-1">Kualitas Grafis</label>
+            <select id="pauseQualitySelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+              <option value="low">Rendah</option>
+              <option value="med">Sedang</option>
+              <option value="high">Tinggi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-300 font-bold mb-1">Waktu</label>
+            <select id="pauseTimeSelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+              <option value="pagi">Pagi</option>
+              <option value="senja">Senja</option>
+              <option value="malam">Malam</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-300 font-bold mb-1">Cuaca</label>
+          <select id="pauseWeatherSelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+            <option value="cerah">☀️ Cerah</option>
+            <option value="berawan">☁️ Berawan</option>
+            <option value="hujan">🌧️ Hujan (Rintik 3D)</option>
+            <option value="kabut">🌫️ Berkabut</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <div class="text-xs font-bold text-slate-200 truncate">Musik: <span id="pauseTrackName" class="text-amber-300">Lo-fi Piano</span></div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnPauseMusicToggle" class="btn-ui px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-white cursor-pointer">ON</button>
+            <button id="btnPauseNextTrack" class="btn-ui px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-white cursor-pointer" title="Lagu Berikutnya">⏭️</button>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-300 font-bold mb-1">
+            <span>Volume SFX / Klakson</span><span id="sfxVolLabel">80%</span>
+          </div>
+          <input id="sfxVolSlider" type="range" min="0" max="100" value="80" class="kai-slider w-full" />
+        </div>
+      </div>
+
+      <button id="btnReturnHome" class="btn-ui w-full py-2.5 rounded-xl font-bold text-xs bg-rose-600/85 hover:bg-rose-500 text-white cursor-pointer">
+        ↺ Kembali ke Menu Awal
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       BOTTOM HUD & KONTROL MASINIS + KLAKSON BESAR
+  ======================================================================== -->
+  <footer id="hudBottom" class="fixed bottom-0 left-0 right-0 z-30 p-2 sm:p-3 hidden pointer-events-none">
+    <div class="max-w-[1400px] mx-auto flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-2 pointer-events-auto">
+      <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-3 shadow-xl self-start">
+        <div class="text-center min-w-[58px]">
+          <div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Kecepatan</div>
+          <div class="flex items-baseline justify-center gap-0.5">
+            <span id="hudSpeed" class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-white leading-none">0</span>
+            <span class="text-[10px] text-slate-400 font-semibold">km/j</span>
+          </div>
+        </div>
+        <div class="h-8 w-px bg-white/15"></div>
+        <div class="grid grid-cols-2 gap-x-2.5 gap-y-0.5 text-[10px] sm:text-[11px]">
+          <span class="text-slate-400">Notch:</span><span id="hudNotch" class="font-mono-tech font-bold text-orange-400">0/8</span>
+          <span class="text-slate-400">Arah:</span><span id="hudRev" class="font-bold text-sky-400">MAJU</span>
+          <span class="text-slate-400">Pintu:</span><span id="hudDoors" class="font-bold text-rose-400">TUTUP</span>
+        </div>
+      </div>
+
+      <div class="flex items-end gap-1.5 flex-wrap justify-center sm:justify-end">
+        <div id="driverConsole" class="glass rounded-2xl p-1.5 sm:p-2 flex flex-wrap items-center justify-center gap-1.5 shadow-xl">
+          <div class="flex items-center gap-1.5 bg-white/5 rounded-xl px-2 py-1.5">
+            <span class="text-[10px] font-bold text-slate-300">GAS</span>
+            <input id="throttleSlider" type="range" min="0" max="8" step="1" value="0" class="kai-slider w-20 sm:w-24" />
+          </div>
+          <button id="btnRev" class="btn-ui px-2.5 py-2 rounded-xl text-[10px] sm:text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer">↕ MAJU</button>
+          <button id="btnBrake" class="btn-ui px-2.5 py-2 rounded-xl text-[10px] sm:text-[11px] font-bold bg-amber-600 hover:bg-amber-500 text-white cursor-pointer">REM</button>
+          <button id="btnEmergency" class="btn-ui px-2.5 py-2 rounded-xl text-[10px] sm:text-[11px] font-bold bg-red-600 hover:bg-red-500 text-white cursor-pointer">DARURAT</button>
+          <button id="btnDoors" class="btn-ui px-2.5 py-2 rounded-xl text-[10px] sm:text-[11px] font-bold bg-slate-700 hover:bg-slate-600 text-white cursor-pointer">🚪 PINTU</button>
+          <button id="btnLight" class="btn-ui px-2 py-2 rounded-xl text-[11px] font-bold bg-yellow-600/80 hover:bg-yellow-500 text-white cursor-pointer">💡</button>
+        </div>
+
+        <div id="npcConsole" class="hidden glass rounded-2xl px-4 py-3 shadow-xl text-xs text-slate-200 flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+          <span id="npcText">AI Auto-Pilot aktif.</span>
+        </div>
+
+        <button id="btnHorn" class="btn-ui px-4 sm:px-5 py-3 rounded-2xl font-extrabold text-xs sm:text-sm tracking-wide text-white bg-gradient-to-br from-[#0f2957] to-[#1e40af] border-2 border-orange-400/85 shadow-2xl flex items-center gap-1.5 cursor-pointer shrink-0">
+          <span class="text-base">📯</span><span>KLAKSON (S.35)</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /* =========================================================================
+       0. DETEKSI WEBGL
+    ========================================================================= */
+    function hasWebGL() {
+      try {
+        const c = document.createElement("canvas");
+        return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
+      } catch (e) { return false; }
+    }
+    if (!hasWebGL() || typeof THREE === "undefined") {
+      document.getElementById("webglFallback").classList.remove("hidden");
+      document.getElementById("webglFallback").classList.add("flex");
+      document.getElementById("splashOverlay").classList.add("hidden");
+      throw new Error("WebGL unavailable");
+    }
+
+    /* =========================================================================
+       1. SPESIFIKASI KERETA & KAMERA
+    ========================================================================= */
+    const TRAIN_SPECS = {
+      cc206: { name: "CC 206 13 73", maxSpeed: 120, accel: 0.45, brake: 5.8, emerg: 11.5 },
+      cc203: { name: "CC 203 02 03", maxSpeed: 120, accel: 0.48, brake: 6.0, emerg: 12.0 },
+      cc201: { name: "CC 201 89 16", maxSpeed: 105, accel: 0.42, brake: 5.5, emerg: 11.0 },
+      krl:   { name: "KRL JR 205 (12SF)", maxSpeed: 100, accel: 0.72, brake: 8.2, emerg: 14.5 },
+      steam: { name: "Uap Heritage", maxSpeed: 82, accel: 0.30, brake: 4.2, emerg: 8.2 }
+    };
+    const CAM_MODES = ["follow", "cab", "side", "passenger"];
+    const CAM_LABELS = { follow: "Kejar", cab: "Masinis", side: "Sinematik", passenger: "Penumpang" };
+    const TRACK_NAMES = { lofi: "Lo-fi Piano", nusantara: "Nusantara Akustik", synthwave: "Synthwave Malam", klasik: "Klasik Stasiun" };
+    const GENRES = ["lofi", "nusantara", "synthwave", "klasik"];
+
+    /* =========================================================================
+       2. WEB AUDIO API (AUTO-ROTATING PLAYLIST + MESIN + REM + HUJAN + LONCENG)
+    ========================================================================= */
+    class AudioSys {
+      constructor() {
+        this.ctx = null; this.musicOn = false; this.genreIdx = 0; this.sfxVol = 0.8;
+        this.step = 0; this.beatAcc = 0; this.trackTimer = 0; this.clackAcc = 0; this.bellAcc = 0;
+        this.engOsc = null; this.engGain = null; this.rainGain = null; this.sqGain = null;
+      }
+      init() {
+        if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        this.ctx = new AC();
+        this.engOsc = this.ctx.createOscillator(); this.engGain = this.ctx.createGain();
+        const flt = this.ctx.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.value = 300;
+        this.engOsc.type = "sawtooth"; this.engOsc.frequency.value = 52; this.engGain.gain.value = 0;
+        this.engOsc.connect(flt).connect(this.engGain).connect(this.ctx.destination); this.engOsc.start();
+
+        const sqOsc = this.ctx.createOscillator(); this.sqGain = this.ctx.createGain();
+        sqOsc.type = "sine"; sqOsc.frequency.value = 2150; this.sqGain.gain.value = 0;
+        sqOsc.connect(this.sqGain).connect(this.ctx.destination); sqOsc.start();
+
+        const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 1.5, this.ctx.sampleRate);
+        const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const rSrc = this.ctx.createBufferSource(); rSrc.buffer = buf; rSrc.loop = true;
+        const rFlt = this.ctx.createBiquadFilter(); rFlt.type = "bandpass"; rFlt.frequency.value = 1150;
+        this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0;
+        rSrc.connect(rFlt).connect(this.rainGain).connect(this.ctx.destination); rSrc.start();
+      }
+      get genre() { return GENRES[this.genreIdx]; }
+      toggleMusic() { this.init(); this.musicOn = !this.musicOn; updateMusicUI(); }
+      nextTrack() { this.init(); this.genreIdx = (this.genreIdx + 1) % GENRES.length; this.trackTimer = 0; this.step = 0; updateMusicUI(); }
+      stepMusic(speedRatio, dt) {
+        if (!this.musicOn || !this.ctx) return;
+        this.trackTimer += dt;
+        if (this.trackTimer > 38) { this.nextTrack(); return; }
+        const g = this.genre;
+        const dur = g === "synthwave" ? 0.34 : (g === "nusantara" ? 0.46 : 0.56);
+        this.beatAcc += dt; if (this.beatAcc < dur) return; this.beatAcc = 0;
+        const now = this.ctx.currentTime, v = 0.014 * (0.7 + speedRatio * 0.4);
+        const tone = (f, type, len, vol) => {
+          const o = this.ctx.createOscillator(), gn = this.ctx.createGain();
+          o.type = type; o.frequency.setValueAtTime(f, now);
+          gn.gain.setValueAtTime(0.0005, now); gn.gain.linearRampToValueAtTime(vol, now + 0.025);
+          gn.gain.exponentialRampToValueAtTime(0.0005, now + len);
+          o.connect(gn).connect(this.ctx.destination); o.start(now); o.stop(now + len + 0.04);
+        };
+        const s = this.step++;
+        if (g === "lofi") {
+          const mel = [523.3, 659.3, 587.3, 493.9, 440, 523.3, 392, 440];
+          tone(mel[s % 8], "triangle", 0.55, v);
+          if (s % 4 === 0) tone(261.6, "sine", 1.8, v * 0.8);
+        } else if (g === "nusantara") {
+          const sc = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3];
+          tone(sc[(s * 2) % sc.length], "triangle", 0.6, v * 1.1);
+          if (s % 4 === 0) tone(130.8, "sine", 1.6, v * 1.2);
+        } else if (g === "synthwave") {
+          const bs = [110, 110, 87.3, 98]; tone(bs[Math.floor(s / 2) % 4], "sawtooth", 0.28, v * 0.7);
+          tone([440, 523.3, 659.3, 523.3][s % 4], "triangle", 0.3, v * 0.8);
+        } else {
+          tone([261.6, 329.6, 392, 493.9][s % 4], "sine", 0.85, v);
+        }
+      }
+      updateLoops(type, speed, braking, emergency, weather, nearCrossing, dt) {
+        if (!this.ctx || !this.engOsc) return;
+        const absSp = Math.abs(speed), r = Math.min(1, absSp / 120), mv = this.sfxVol;
+        if (type === "krl") { this.engOsc.type = "sine"; this.engOsc.frequency.setTargetAtTime(140 + r * 620, this.ctx.currentTime, 0.1); }
+        else { this.engOsc.type = "sawtooth"; this.engOsc.frequency.setTargetAtTime(44 + r * 58, this.ctx.currentTime, 0.1); }
+        this.engGain.gain.setTargetAtTime(absSp > 1 ? (0.015 + r * 0.022) * mv : 0, this.ctx.currentTime, 0.1);
+        this.sqGain.gain.setTargetAtTime((braking || emergency) && absSp > 6 && absSp < 95 ? 0.012 * mv : 0, this.ctx.currentTime, 0.06);
+        this.rainGain.gain.setTargetAtTime(weather === "hujan" ? 0.04 * mv : 0, this.ctx.currentTime, 0.2);
+
+        if (absSp > 4) {
+          this.clackAcc += dt;
+          if (this.clackAcc >= Math.max(0.12, 0.8 - r * 0.64)) {
+            this.clackAcc = 0; const t = this.ctx.currentTime;
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = "triangle"; o.frequency.setValueAtTime(102, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.05);
+            g.gain.setValueAtTime(0.03 * mv, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+            o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.065);
+          }
+        }
+        if (nearCrossing) {
+          this.bellAcc += dt;
+          if (this.bellAcc >= 0.42) {
+            this.bellAcc = 0; const t = this.ctx.currentTime;
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = "square"; o.frequency.setValueAtTime(980, t);
+            g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.02 * mv, t + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+            o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.17);
+          }
+        }
+      }
+      horn(type) {
+        this.init(); if (!this.ctx) return;
+        const btn = document.getElementById("btnHorn"); btn.classList.add("horn-active");
+        setTimeout(() => btn.classList.remove("horn-active"), 1000);
+        const t = this.ctx.currentTime, mv = this.sfxVol;
+        const freqs = type === "steam" ? [510, 665, 760] : (type === "krl" ? [440, 554.37] : [261.63, 329.63]);
+        freqs.forEach(f => {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type === "krl" ? "sine" : (type === "steam" ? "triangle" : "sawtooth");
+          o.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.08 * mv, t + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+          o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 1.15);
+        });
+      }
+      startHorn(type) {
+        this.init(); if (!this.ctx || this.hornNodes) return;
+        const btn = document.getElementById("btnHorn"); btn.classList.add("horn-active");
+        const t = this.ctx.currentTime, mv = this.sfxVol;
+        const freqs = type === "steam" ? [510, 665, 760] : (type === "krl" ? [440, 554.37] : [261.63, 329.63]);
+        this.hornNodes = freqs.map(f => {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type === "krl" ? "sine" : (type === "steam" ? "triangle" : "sawtooth");
+          o.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.exponentialRampToValueAtTime(Math.max(0.002, 0.085 * mv), t + 0.04);
+          o.connect(g).connect(this.ctx.destination);
+          o.start(t);
+          return { o, g };
+        });
+      }
+      stopHorn() {
+        const btn = document.getElementById("btnHorn"); btn.classList.remove("horn-active");
+        if (!this.ctx || !this.hornNodes) return;
+        const t = this.ctx.currentTime;
+        this.hornNodes.forEach(({ o, g }) => {
+          try {
+            g.gain.cancelScheduledValues(t);
+            g.gain.setTargetAtTime(0.0001, t, 0.03);
+            o.stop(t + 0.12);
+          } catch (e) {}
+        });
+        this.hornNodes = null;
+      }
+      chime() {
+        if (!this.ctx) return; const t = this.ctx.currentTime, mv = this.sfxVol;
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = "sine"; o.frequency.value = f;
+          g.gain.setValueAtTime(0.001, t + i * 0.12); g.gain.exponentialRampToValueAtTime(0.05 * mv, t + i * 0.12 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.12 + 0.4);
+          o.connect(g).connect(this.ctx.destination); o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.42);
+        });
+      }
+    }
+    const audio = new AudioSys();
+    function updateMusicUI() {
+      const txt = audio.musicOn ? "ON" : "OFF";
+      document.getElementById("musicMenuText").textContent = `Musik: ${txt}`;
+      document.getElementById("btnPauseMusicToggle").textContent = txt;
+      document.getElementById("pauseTrackName").textContent = TRACK_NAMES[audio.genre];
+    }
+
+    /* =========================================================================
+       3. CANVASTEXTURE PROSEDURAL (RINGAN & TAJAM)
+    ========================================================================= */
+    function makeKaiTex(unitText, bg = "#f1f5f9", accentBar = null) {
+      const c = document.createElement("canvas"); c.width = 256; c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 128);
+      if (accentBar) { ctx.fillStyle = accentBar; ctx.fillRect(0, 96, 256, 18); }
+      ctx.font = "900 italic 66px Inter, Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#0f2957"; ctx.fillText("K", 74, 52);
+      ctx.fillStyle = "#f26522"; ctx.fillText("A", 128, 52);
+      ctx.fillStyle = "#0f2957"; ctx.fillText("I", 178, 52);
+      if (unitText) {
+        ctx.fillStyle = "#1e293b"; ctx.font = "700 16px JetBrains Mono, monospace";
+        ctx.fillText(unitText, 128, 114);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeKrlMaskTex() {
+      const c = document.createElement("canvas"); c.width = 256; c.height = 192;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#cbd5e1"; ctx.fillRect(0, 0, 256, 192);
+      ctx.fillStyle = "#090d16"; ctx.fillRect(10, 10, 236, 126);
+      ctx.fillStyle = "#111b2b"; ctx.fillRect(20, 22, 98, 90); ctx.fillRect(132, 22, 104, 90);
+      ctx.fillStyle = "#050505"; ctx.fillRect(138, 28, 92, 28);
+      ctx.fillStyle = "#fb923c"; ctx.font = "700 12px JetBrains Mono, monospace"; ctx.textAlign = "center";
+      ctx.fillText("JAKARTA", 184, 41); ctx.fillText("KOTA", 184, 53);
+      ctx.textAlign = "left"; ctx.font = "700 14px JetBrains Mono, monospace"; ctx.fillText("12SF", 26, 42);
+      ctx.fillStyle = "#f1f5f9"; ctx.fillRect(26, 56, 30, 16);
+      ctx.fillStyle = "#dc2626"; ctx.font = "800 11px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText("145", 41, 68);
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(68, 112); ctx.lineTo(44, 68); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(194, 112); ctx.lineTo(170, 68); ctx.stroke();
+      ctx.fillStyle = "#dc2626"; ctx.fillRect(0, 144, 256, 30);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 140, 256, 4);
+      // 4 front lights
+      ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(46, 159, 6, 0, Math.PI * 2); ctx.arc(210, 159, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fef9c3"; ctx.beginPath(); ctx.arc(64, 159, 6, 0, Math.PI * 2); ctx.arc(192, 159, 6, 0, Math.PI * 2); ctx.fill();
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeStationSignTex(name, accent = "#f26522", bg = "#0f2957") {
+      const c = document.createElement("canvas"); c.width = 256; c.height = 64;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 64);
+      ctx.fillStyle = accent; ctx.fillRect(0, 50, 256, 14);
+      ctx.fillStyle = "#ffffff"; ctx.font = "800 24px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(name.toUpperCase(), 128, 26);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeRoadTex() {
+      const c = document.createElement("canvas"); c.width = 128; c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#27272a"; ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(4, 0, 3, 128); ctx.fillRect(121, 0, 3, 128);
+      ctx.fillStyle = "#facc15"; for (let y = 0; y < 128; y += 32) ctx.fillRect(62, y + 4, 4, 18);
+      const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; return t;
+    }
+
+    function makeWindowTex(base, lit = false) {
+      const c = document.createElement("canvas"); c.width = 128; c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = base; ctx.fillRect(0, 0, 128, 128);
+      for (let y = 8; y < 120; y += 20) {
+        for (let x = 8; x < 120; x += 20) {
+          ctx.fillStyle = (lit ? Math.random() > 0.35 : Math.random() > 0.8) ? "#fef08a" : "#1e293b";
+          ctx.fillRect(x, y, 12, 13);
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    /* =========================================================================
+       4. SETUP THREE.JS SUPER RINGAN (TANPA SHADOW MAP, LAMBERT & BASIC ONLY)
+    ========================================================================= */
+    const container = document.getElementById("viewport3d");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.FogExp2(0xcbe4f9, 0.0014);
+
+    // near=0.8 prevents z-fighting on rails
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.8, 720);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.shadowMap.enabled = false;
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+    container.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.72); scene.add(ambientLight);
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x3f6212, 0.65); scene.add(hemiLight);
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85); dirLight.position.set(80, 120, 60); scene.add(dirLight);
+
+    // Ground plane at Y = 0
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(2400, 2400),
+      new THREE.MeshLambertMaterial({ color: 0x3f6212 })
+    );
+    ground.rotation.x = -Math.PI / 2; ground.position.y = 0; scene.add(ground);
+
+    // Hujan garis 3D ringan
+    const rainCount = 480;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainArr = new Float32Array(rainCount * 6);
+    for (let i = 0; i < rainCount; i++) {
+      const rx = (Math.random() - 0.5) * 90, ry = Math.random() * 44, rz = (Math.random() - 0.5) * 90;
+      rainArr[i * 6] = rx; rainArr[i * 6 + 1] = ry; rainArr[i * 6 + 2] = rz;
+      rainArr[i * 6 + 3] = rx - 0.5; rainArr[i * 6 + 4] = ry - 2.6; rainArr[i * 6 + 5] = rz;
+    }
+    rainGeo.setAttribute("position", new THREE.BufferAttribute(rainArr, 3));
+    const rainLines = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 }));
+    rainLines.visible = false; scene.add(rainLines);
+
+    /* =========================================================================
+       5. KURVA REL TERTUTUP (CLOSED LOOP) + PRE-SAMPLED LUT (ZERO GC PER FRAME)
+    ========================================================================= */
+    const loopPts = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, -240),
+      new THREE.Vector3(110, 0, -480),
+      new THREE.Vector3(240, 0, -640),
+      new THREE.Vector3(460, 0, -620),
+      new THREE.Vector3(640, 0, -420),
+      new THREE.Vector3(660, 0, -140),
+      new THREE.Vector3(560, 0, 140),
+      new THREE.Vector3(380, 0, 320),
+      new THREE.Vector3(160, 0, 340),
+      new THREE.Vector3(10, 0, 220)
+    ];
+    const trackCurve = new THREE.CatmullRomCurve3(loopPts, true, "catmullrom", 0.4);
+    const totalLength = trackCurve.getLength();
+    const LUT_N = 1024;
+    const LUT_POS = new Float32Array(LUT_N * 3);
+    const LUT_TAN = new Float32Array(LUT_N * 3);
+    const LUT_RIGHT = new Float32Array(LUT_N * 3);
+    const LUT_YAW = new Float32Array(LUT_N);
+    const _up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < LUT_N; i++) {
+      const u = i / LUT_N;
+      const p = trackCurve.getPointAt(u);
+      const t = trackCurve.getTangentAt(u).normalize();
+      const r = new THREE.Vector3().crossVectors(t, _up).normalize();
+      LUT_POS[i * 3] = p.x; LUT_POS[i * 3 + 1] = p.y; LUT_POS[i * 3 + 2] = p.z;
+      LUT_TAN[i * 3] = t.x; LUT_TAN[i * 3 + 1] = t.y; LUT_TAN[i * 3 + 2] = t.z;
+      LUT_RIGHT[i * 3] = r.x; LUT_RIGHT[i * 3 + 1] = r.y; LUT_RIGHT[i * 3 + 2] = r.z;
+      LUT_YAW[i] = Math.atan2(t.x, t.z);
+    }
+    function wrapS(s) { let r = s % totalLength; return r < 0 ? r + totalLength : r; }
+    function sampleLUT(s, lat = 0, out) {
+      const w = wrapS(s);
+      const f = (w / totalLength) * LUT_N;
+      const i0 = Math.floor(f) % LUT_N, i1 = (i0 + 1) % LUT_N, a = f - Math.floor(f);
+      const px = LUT_POS[i0 * 3] + (LUT_POS[i1 * 3] - LUT_POS[i0 * 3]) * a;
+      const pz = LUT_POS[i0 * 3 + 2] + (LUT_POS[i1 * 3 + 2] - LUT_POS[i0 * 3 + 2]) * a;
+      const rx = LUT_RIGHT[i0 * 3], rz = LUT_RIGHT[i0 * 3 + 2];
+      out.x = px + rx * lat; out.z = pz + rz * lat;
+      out.tx = LUT_TAN[i0 * 3]; out.tz = LUT_TAN[i0 * 3 + 2];
+      out.rx = rx; out.rz = rz; out.yaw = LUT_YAW[i0];
+      return out;
+    }
+    const _tmp = { x: 0, z: 0, tx: 0, tz: 0, rx: 0, rz: 0, yaw: 0 };
+
+    const STATIONS = [
+      { name: "Gambir", style: "gambir", s: 80 },
+      { name: "Jatinegara", style: "jatinegara", s: totalLength * 0.14 },
+      { name: "Bekasi", style: "bekasi", s: totalLength * 0.28 },
+      { name: "Cikarang", style: "cikarang", s: totalLength * 0.42 },
+      { name: "Bandung", style: "bandung", s: totalLength * 0.56 },
+      { name: "Yogyakarta", style: "yogyakarta", s: totalLength * 0.71 },
+      { name: "Surabaya Gubeng", style: "surabaya", s: totalLength * 0.85 }
+    ];
+
+    /* =========================================================================
+       6. MATERIAL RINGAN (LAMBERT & BASIC) & REL BEBAS Z-FIGHTING
+    ========================================================================= */
+    const mDark = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const mSilver = new THREE.MeshLambertMaterial({ color: 0xd1d5db });
+    const mWhite = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+    const mOrange = new THREE.MeshLambertMaterial({ color: 0xf26522 });
+    const mBlue = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
+    const mDarkBlue = new THREE.MeshLambertMaterial({ color: 0x0f2957 });
+    const mRed = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+    const mTeal = new THREE.MeshLambertMaterial({ color: 0x0e7490 });
+    const mBlack = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const mGlass = new THREE.MeshLambertMaterial({ color: 0x0b1120 });
+    const mBrass = new THREE.MeshLambertMaterial({ color: 0xd97706 });
+    const mYellow = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    const mBallast = new THREE.MeshLambertMaterial({ color: 0x57534e, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const mWood = new THREE.MeshLambertMaterial({ color: 0x451a03 });
+
+    // Layering vertikal: Terrain Y=0 -> Ballast Y=0.07 -> Bantalan Y=0.17 -> Rel Baja Y=0.27
+    const SEG = 620, stepS = totalLength / SEG;
+    const ballastInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.8, 0.14, stepS + 0.5), mBallast, SEG * 2);
+    const sleeperInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, 0.08, 0.34), mWood, SEG * 2);
+    const railInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.12, stepS + 0.4), mSilver, SEG * 4);
+    const roadInst = new THREE.InstancedMesh(new THREE.BoxGeometry(9.6, 0.12, stepS + 0.6), new THREE.MeshLambertMaterial({ map: makeRoadTex() }), SEG);
+    const dummy = new THREE.Object3D();
+
+    let bI = 0, rI = 0;
+    for (let i = 0; i < SEG; i++) {
+      const s = i * stepS;
+      [0, 5.2].forEach(lat => {
+        const sp = sampleLUT(s, lat, _tmp);
+        dummy.position.set(sp.x, 0.07, sp.z); dummy.rotation.set(0, sp.yaw, 0); dummy.updateMatrix();
+        ballastInst.setMatrixAt(bI, dummy.matrix);
+        dummy.position.set(sp.x, 0.17, sp.z); dummy.updateMatrix();
+        sleeperInst.setMatrixAt(bI, dummy.matrix); bI++;
+        [-0.75, 0.75].forEach(rx => {
+          const rp = sampleLUT(s, lat + rx, _tmp);
+          dummy.position.set(rp.x, 0.27, rp.z); dummy.rotation.set(0, rp.yaw, 0); dummy.updateMatrix();
+          railInst.setMatrixAt(rI++, dummy.matrix);
+        });
+      });
+      const rdp = sampleLUT(s, 15.2, _tmp);
+      dummy.position.set(rdp.x, 0.06, rdp.z); dummy.rotation.set(0, rdp.yaw, 0); dummy.updateMatrix();
+      roadInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(ballastInst, sleeperInst, railInst, roadInst);
+
+    // LAA Tiang & Kabel di kedua sisi rel (InstancedMesh)
+    const laaCount = Math.floor(totalLength / 48);
+    const laaPoleInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 6.2, 0.24), mDark, laaCount * 2);
+    const laaBeamInst = new THREE.InstancedMesh(new THREE.BoxGeometry(9.2, 0.18, 0.18), mDark, laaCount);
+    const pjuInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 6.8, 0.16), mDark, laaCount);
+    let lpI = 0;
+    for (let i = 0; i < laaCount; i++) {
+      const s = i * 48, sp = sampleLUT(s, 2.6, _tmp);
+      [-5.2, 5.2].forEach(off => {
+        const op = sampleLUT(s, 2.6 + off, _tmp);
+        dummy.position.set(op.x, 3.1, op.z); dummy.rotation.set(0, op.yaw, 0); dummy.updateMatrix();
+        laaPoleInst.setMatrixAt(lpI++, dummy.matrix);
+      });
+      dummy.position.set(sp.x, 5.85, sp.z); dummy.rotation.set(0, sp.yaw, 0); dummy.updateMatrix();
+      laaBeamInst.setMatrixAt(i, dummy.matrix);
+      const pjp = sampleLUT(s, 20.6, _tmp);
+      dummy.position.set(pjp.x, 3.4, pjp.z); dummy.rotation.set(0, pjp.yaw, 0); dummy.updateMatrix();
+      pjuInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(laaPoleInst, laaBeamInst, pjuInst);
+    [0, 5.2].forEach(lat => {
+      const pts = []; for (let i = 0; i <= 140; i++) { const p = sampleLUT((i / 140) * totalLength, lat, _tmp); pts.push(new THREE.Vector3(p.x, 5.42, p.z)); }
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x0f172a })));
+    });
+
+    /* =========================================================================
+       7. STASIUN (7 ARSITEKTUR), TEROWONGAN GUNUNG, JEMBATAN SUNGAI, KOTA PADAT
+    ========================================================================= */
+    STATIONS.forEach(st => {
+      const sp = sampleLUT(st.s, 0, _tmp);
+      const sg = new THREE.Group(); sg.position.set(sp.x, 0, sp.z); sg.rotation.y = sp.yaw;
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.9, 68), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+      plat.position.set(-5.0, 0.45, 0); sg.add(plat);
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 68), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      line.position.set(-2.1, 0.46, 0); sg.add(line);
+
+      let bg = "#0f2957", ac = "#f26522";
+      if (st.style === "gambir") {
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 9, 38), mWhite)).position.set(-11.5, 4.5, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(4, 14, 4), mWhite)).position.set(-11.5, 7, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.4, 66), mDarkBlue)).position.set(-5.0, 4.8, 0);
+      } else if (st.style === "yogyakarta") {
+        bg = "#14532d"; ac = "#eab308";
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 5.5, 36), new THREE.MeshLambertMaterial({ color: 0xfefce8 }))).position.set(-11.5, 2.75, 0);
+        const joglo = new THREE.Mesh(new THREE.ConeGeometry(9, 4.5, 4), new THREE.MeshLambertMaterial({ color: 0x7c2d12 }));
+        joglo.rotation.y = Math.PI / 4; joglo.position.set(-11.5, 7.6, 0); sg.add(joglo);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 66), new THREE.MeshLambertMaterial({ color: 0x14532d }))).position.set(-5.0, 4.8, 0);
+      } else if (st.style === "bandung") {
+        bg = "#1e3a8a"; ac = "#f59e0b";
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 7.8, 40), new THREE.MeshLambertMaterial({ color: 0xfef3c7 }))).position.set(-11.5, 3.9, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 66), mBlue)).position.set(-5.0, 4.8, 0);
+      } else if (st.style === "bekasi") {
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(18, 2.0, 5.5), new THREE.MeshLambertMaterial({ color: 0x0284c7 }))).position.set(1.5, 7.0, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.35, 66), mDark)).position.set(-5.0, 5.0, 0);
+      } else {
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 7.0, 38), mSilver)).position.set(-11.5, 3.5, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.35, 66), mDarkBlue)).position.set(-5.0, 4.9, 0);
+      }
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.25, 7.0), new THREE.MeshBasicMaterial({ map: makeStationSignTex(st.name, ac, bg) }));
+      sign.position.set(-2.0, 4.0, 0); sg.add(sign);
+      scene.add(sg);
+    });
+
+    // 2 Terowongan Gunung
+    [totalLength * 0.21, totalLength * 0.64].forEach(ts => {
+      const sp = sampleLUT(ts, 2.6, _tmp);
+      const tg = new THREE.Group(); tg.position.set(sp.x, 0, sp.z); tg.rotation.y = sp.yaw;
+      const hill = new THREE.Mesh(new THREE.BoxGeometry(44, 24, 38), new THREE.MeshLambertMaterial({ color: 0x334155 }));
+      hill.position.set(0, 12, 0); tg.add(hill);
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(11.5, 7.0, 40), mBlack); arch.position.set(0, 3.5, 0); tg.add(arch);
+      scene.add(tg);
+    });
+
+    // 2 Sungai + Jembatan Rangka Baja Kereta & Jembatan Beton Jalan Raya
+    const mWater = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+    [totalLength * 0.35, totalLength * 0.78].forEach(rs => {
+      const sp = sampleLUT(rs, 6, _tmp);
+      const rg = new THREE.Group(); rg.position.set(sp.x, 0, sp.z); rg.rotation.y = sp.yaw;
+      const water = new THREE.Mesh(new THREE.BoxGeometry(110, 0.2, 26), mWater); water.position.set(0, 0.04, 0); rg.add(water);
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.5, 30), new THREE.MeshBasicMaterial({ color: 0x475569, wireframe: true }));
+      truss.position.set(-3.4, 2.5, 0); rg.add(truss);
+      const roadBridge = new THREE.Mesh(new THREE.BoxGeometry(11, 0.8, 30), mSilver);
+      roadBridge.position.set(9.2, 0.4, 0); rg.add(roadBridge);
+      scene.add(rg);
+    });
+
+    // Kota Padat (InstancedMesh untuk Gedung, Rumah, Pohon)
+    const bDayMat = new THREE.MeshLambertMaterial({ map: makeWindowTex("#cbd5e1", false) });
+    const bNightMat = new THREE.MeshLambertMaterial({ map: makeWindowTex("#1e293b", true) });
+    const bldgCount = 110;
+    const bldgInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10, 22, 10), bDayMat, bldgCount);
+    const treeCount = 140;
+    const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 3.4, 6), mWood, treeCount);
+    const leafInst = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 4.2, 6), new THREE.MeshLambertMaterial({ color: 0x166534 }), treeCount);
+    let bIdx = 0, tIdx = 0;
+    for (let s = 20; s < totalLength - 20; s += 28) {
+      if (STATIONS.some(st => Math.abs(wrapS(st.s - s)) < 50)) continue;
+      if (bIdx < bldgCount) {
+        const sp = sampleLUT(s, bIdx % 2 === 0 ? -24 : 30, _tmp);
+        dummy.position.set(sp.x, 11, sp.z); dummy.rotation.set(0, sp.yaw, 0); dummy.scale.set(1, 0.55 + (bIdx % 4) * 0.32, 1); dummy.updateMatrix();
+        bldgInst.setMatrixAt(bIdx++, dummy.matrix);
+      }
+      if (tIdx < treeCount) {
+        const spT = sampleLUT(s, -11.5 - (tIdx % 3) * 2, _tmp);
+        dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0);
+        dummy.position.set(spT.x, 1.7, spT.z); dummy.updateMatrix(); trunkInst.setMatrixAt(tIdx, dummy.matrix);
+        dummy.position.set(spT.x, 4.6, spT.z); dummy.updateMatrix(); leafInst.setMatrixAt(tIdx++, dummy.matrix);
+      }
+    }
+    scene.add(bldgInst, trunkInst, leafInst);
+
+    // NPC Orang-Orang (InstancedMesh ringan di peron stasiun & trotoar jalan raya)
+    const npcBodies = [], npcHeads = [], npcColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xf1f5f9, 0xec4899];
+    const tmpCol = new THREE.Color();
+    STATIONS.forEach(st => {
+      for (let i = 0; i < 14; i++) {
+        const sp = sampleLUT(st.s + (i - 6.5) * 4.2, -3.5 - (i % 3) * 1.1, _tmp);
+        npcBodies.push({ x: sp.x, y: 1.45, z: sp.z, col: npcColors[i % npcColors.length] });
+        npcHeads.push({ x: sp.x, y: 2.15, z: sp.z });
+      }
+    });
+    for (let s = 40; s < totalLength - 40; s += 55) {
+      const sp = sampleLUT(s, 20.8, _tmp);
+      npcBodies.push({ x: sp.x, y: 0.65, z: sp.z, col: npcColors[(Math.floor(s) % npcColors.length)] });
+      npcHeads.push({ x: sp.x, y: 1.35, z: sp.z });
+    }
+    const npcBodyInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.24, 1.0, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), npcBodies.length);
+    const npcHeadInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 6, 6), new THREE.MeshLambertMaterial({ color: 0xf1c27d }), npcHeads.length);
+    for (let i = 0; i < npcBodies.length; i++) {
+      dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0);
+      dummy.position.set(npcBodies[i].x, npcBodies[i].y, npcBodies[i].z); dummy.updateMatrix();
+      npcBodyInst.setMatrixAt(i, dummy.matrix);
+      npcBodyInst.setColorAt(i, tmpCol.setHex(npcBodies[i].col));
+      dummy.position.set(npcHeads[i].x, npcHeads[i].y, npcHeads[i].z); dummy.updateMatrix();
+      npcHeadInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(npcBodyInst, npcHeadInst);
+
+    // Palang Pintu Ganda + Pos Jaga PJL (menutup jalan kendaraan)
+    const crossingGates = [];
+    const CROSSING_SS = [totalLength * 0.08, totalLength * 0.49, totalLength * 0.92];
+    CROSSING_SS.forEach(cs => {
+      const sp = sampleLUT(cs, 0, _tmp);
+      const cg = new THREE.Group(); cg.position.set(sp.x, 0, sp.z); cg.rotation.y = sp.yaw;
+      cg.add(new THREE.Mesh(new THREE.BoxGeometry(36, 0.14, 5.8), mDark)).position.set(4, 0.07, 0);
+      // Pos Jaga PJL
+      const booth = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.0, 2.8), mWhite); booth.position.set(-6.5, 1.5, -5.0); cg.add(booth);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.3, 3.2), mOrange); roof.position.set(-6.5, 3.1, -5.0); cg.add(roof);
+      const pivots = [], lamps = [];
+      [-4.2, 9.2].forEach((px, idx) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.4, 0.24), mDark); post.position.set(px, 1.7, idx === 0 ? 3.4 : -3.4); cg.add(post);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), new THREE.MeshBasicMaterial({ color: 0x450a0a }));
+        lamp.position.set(px, 2.9, idx === 0 ? 3.6 : -3.6); cg.add(lamp); lamps.push(lamp);
+        const piv = new THREE.Group(); piv.position.set(px, 1.15, idx === 0 ? 3.4 : -3.4);
+        for (let b = 0; b < 5; b++) {
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.1), b % 2 === 0 ? mRed : mWhite);
+          seg.position.set(0, 0, (idx === 0 ? -1 : 1) * (b * 1.1 + 0.55));
+          piv.add(seg);
+        }
+        piv.rotation.x = -Math.PI / 2.2;
+        cg.add(piv); pivots.push(piv);
+      });
+      scene.add(cg);
+      crossingGates.push({ s: cs, pivots, lamps });
+    });
+
+    // Kendaraan NPC di jalan raya paralel
+    const vehicles = [];
+    const vehColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xf8fafc, 0x6366f1];
+    for (let i = 0; i < 20; i++) {
+      const vg = new THREE.Group();
+      const bodyCol = vehColors[i % vehColors.length];
+      const isBus = i % 5 === 0;
+      const w = isBus ? 2.3 : 1.7, h = isBus ? 2.4 : 1.35, l = isBus ? 7.5 : 4.0;
+      const vBody = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), new THREE.MeshLambertMaterial({ color: bodyCol }));
+      vBody.position.y = h / 2 + 0.35; vg.add(vBody);
+      scene.add(vg);
+      const dir = i % 2 === 0 ? 1 : -1;
+      vehicles.push({ mesh: vg, s: (i / 20) * totalLength, lat: dir === 1 ? 13.0 : 17.4, dir, speed: isBus ? 9 : 13 + (i % 4) * 2 });
+    }
+
+    // Tekstur logo & helper bogie / toast / kualitas grafis
+    const tex206 = makeKaiTex("CC 206 13 73", "#f1f5f9", "#f26522");
+    const tex203 = makeKaiTex("CC 203 02 03", "#f1f5f9", "#1d4ed8");
+    const tex201 = makeKaiTex("CC 201 89 16", "#f1f5f9", "#0e7490");
+    const texKrlMask = makeKrlMaskTex();
+
+    function addBogie(parent, zPos, wheels) {
+      const bg = new THREE.Group(); bg.position.set(0, 0.55, zPos);
+      bg.add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.32, 2.2), mBlack));
+      const wGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.16, 10); wGeo.rotateZ(Math.PI / 2);
+      [-0.75, 0.75].forEach(wz => {
+        const wl = new THREE.Mesh(wGeo, mSilver); wl.position.set(-0.88, -0.1, wz);
+        const wr = new THREE.Mesh(wGeo, mSilver); wr.position.set(0.88, -0.1, wz);
+        bg.add(wl, wr); wheels.push(wl, wr);
+      });
+      parent.add(bg);
+    }
+
+    function toast(msg, cls = "border-orange-400/60 text-white") {
+      const box = document.getElementById("toastBox");
+      const el = document.createElement("div");
+      el.className = `glass toast-anim px-4 py-2 rounded-xl text-xs font-bold border shadow-xl ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 220); }, 2600);
+    }
+
+    function applyQuality(q) {
+      state.quality = q;
+      const dpr = q === "low" ? 0.75 : (q === "med" ? Math.min(window.devicePixelRatio || 1, 1.35) : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.getElementById("menuQualitySelect").value = q;
+      document.getElementById("pauseQualitySelect").value = q;
+    }
+
+    function buildWagon(wagonType, wheels, isKrl = false, doors = null) {
+      const g = new THREE.Group(); const len = 14.5;
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.36, len), mDark)).position.y = 0.98;
+      if (!isKrl && wagonType === "container") {
+        // Kargo Container Flatbed
+        const c1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 6.4), mBlue); c1.position.set(0, 2.4, 3.5); g.add(c1);
+        const c2 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 6.4), mRed); c2.position.set(0, 2.4, -3.5); g.add(c2);
+      } else if (!isKrl && wagonType === "coal") {
+        // Kargo Batu Bara Hopper Babaranjang
+        const hop = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.1, 13.0), mDark); hop.position.set(0, 2.15, 0); g.add(hop);
+        const coal = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 12.2), mBlack); coal.position.set(0, 3.35, 0); g.add(coal);
+      } else {
+        // Kereta Penumpang / KRL
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.86, 2.65, len), mSilver); body.position.y = 2.48; g.add(body);
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.36, len + 0.02), isKrl ? mRed : mOrange)).position.y = 1.85;
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(2.91, 0.82, len - 1.2), mGlass)).position.y = 2.72;
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.24, len), mSilver)).position.y = 3.92;
+        if (isKrl) {
+          g.add(new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.45, 3.6), mTeal)).position.set(0, 0.72, 0);
+          if (doors) {
+            // Pintu geser kiri & kanan (animasi buka/tutup)
+            [-1.45, 1.45].forEach(sideX => {
+              [-4.2, 0, 4.2].forEach(dz => {
+                const darkGap = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.05), mBlack);
+                darkGap.position.set(sideX + (sideX < 0 ? 0.01 : -0.01), 2.25, dz);
+                darkGap.rotation.y = sideX < 0 ? -Math.PI / 2 : Math.PI / 2;
+                g.add(darkGap);
+                [-0.28, 0.28].forEach((leafOff, li) => {
+                  const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.02, 0.54), mSilver);
+                  leaf.position.set(sideX, 2.25, dz + leafOff);
+                  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.54), mRed);
+                  stripe.position.y = -0.35; leaf.add(stripe);
+                  g.add(leaf);
+                  doors.push({ mesh: leaf, baseZ: dz + leafOff, slideDir: li === 0 ? -1 : 1 });
+                });
+              });
+            });
+          }
+        }
+      }
+      addBogie(g, -4.5, wheels); addBogie(g, 4.5, wheels);
+      return g;
+    }
+
+    function buildTrainConsist(type, wagonType) {
+      const cars = [], wheels = [], rods = [], doors = [];
+      let headLight = null, headTarget = null, lampBulbs = [];
+      const addHeadlamp = (parent, x, y, z) => {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef9c3 }));
+        bulb.position.set(x, y, z); parent.add(bulb); lampBulbs.push(bulb);
+      };
+      if (type === "cc206" || type === "cc203" || type === "cc201") {
+        const loco = new THREE.Group();
+        const frameMat = type === "cc201" ? mTeal : mDark;
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.44, 13.8), frameMat)).position.y = 0.98;
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 8.8), mWhite); hood.position.set(0, 2.48, -0.4); loco.add(hood);
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.75, 8.85), type === "cc203" ? mBlue : mOrange)).position.set(0, 1.85, -0.4);
+        const kaiMat = new THREE.MeshBasicMaterial({ map: type === "cc206" ? tex206 : (type === "cc203" ? tex203 : tex201) });
+        if (type === "cc201") {
+          const cab = new THREE.Mesh(new THREE.BoxGeometry(2.82, 2.95, 2.8), mWhite); cab.position.set(0, 2.68, 3.4); loco.add(cab);
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.85, 2.2), mWhite); nose.position.set(0, 2.1, 5.6); loco.add(nose);
+          const fLogo = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), kaiMat); fLogo.position.set(0, 2.1, 6.72); loco.add(fLogo);
+          [-0.65, 0.65].forEach(wx => { loco.add(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.75, 0.1), mGlass)).position.set(wx, 3.55, 4.82); });
+          addHeadlamp(loco, -0.22, 4.02, 4.82); addHeadlamp(loco, 0.22, 4.02, 4.82);
+        } else {
+          const is206 = type === "cc206";
+          const cabF = new THREE.Mesh(new THREE.BoxGeometry(2.82, 2.9, 2.9), mWhite);
+          cabF.position.set(0, 2.65, 5.2); if (!is206) cabF.rotation.x = -0.14; loco.add(cabF);
+          const fLogo = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.92), kaiMat);
+          fLogo.position.set(0, 2.08, is206 ? 6.67 : 6.76); loco.add(fLogo);
+          [-0.65, 0.65].forEach(wx => {
+            const ws = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.78, 0.1), mGlass);
+            ws.position.set(wx, 3.22, is206 ? 6.66 : 6.56); if (!is206) ws.rotation.x = -0.14; loco.add(ws);
+          });
+          addHeadlamp(loco, -0.22, 3.88, is206 ? 6.65 : 6.42); addHeadlamp(loco, 0.22, 3.88, is206 ? 6.65 : 6.42);
+          if (is206) {
+            const cabR = new THREE.Mesh(new THREE.BoxGeometry(2.82, 2.9, 2.6), mWhite); cabR.position.set(0, 2.65, -5.2); loco.add(cabR);
+          }
+        }
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.68, 0.85), mRed)).position.set(0, 0.72, 6.55);
+        addBogie(loco, -4.1, wheels); addBogie(loco, 4.1, wheels); scene.add(loco);
+        cars.push({ group: loco, offsetS: 0 });
+        for (let i = 1; i <= 3; i++) { const w = buildWagon(wagonType, wheels, false); scene.add(w); cars.push({ group: w, offsetS: -i * 15.6 }); }
+      } else if (type === "krl") {
+        const maskMat = new THREE.MeshBasicMaterial({ map: texKrlMask });
+        for (let i = 0; i < 6; i++) {
+          const c = buildWagon("passenger", wheels, true, doors);
+          if (i === 0) {
+            const mask = new THREE.Mesh(new THREE.PlaneGeometry(2.86, 2.65), maskMat); mask.position.set(0, 2.48, 7.28); c.add(mask);
+            addHeadlamp(c, -0.7, 1.62, 7.3); addHeadlamp(c, 0.7, 1.62, 7.3);
+          }
+          if (i === 1 || i === 4) { c.add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.16), mDark)).position.set(0, 5.4, 0); }
+          scene.add(c); cars.push({ group: c, offsetS: -i * 15.3 });
+        }
+      } else {
+        const loco = new THREE.Group();
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.44, 11.2), mRed)).position.y = 0.98;
+        const boiler = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 7.6, 14), mBlack);
+        boiler.rotation.x = Math.PI / 2; boiler.position.set(0, 2.38, 1.6); loco.add(boiler);
+        loco.add(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 1.35, 10), mBlack)).position.set(0, 3.6, 4.4);
+        loco.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), mBrass)).position.set(0, 3.35, 1.6);
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.85, 2.8, 3.1), mBlack)).position.set(0, 2.62, -3.5);
+        addHeadlamp(loco, 0, 2.85, 5.48);
+        const wGeo = new THREE.CylinderGeometry(0.72, 0.72, 0.18, 12); wGeo.rotateZ(Math.PI / 2);
+        [-1.2, 0.8, 2.8].forEach(wz => {
+          const l = new THREE.Mesh(wGeo, mRed); l.position.set(-1.15, 0.72, wz);
+          const r = new THREE.Mesh(wGeo, mRed); r.position.set(1.15, 0.72, wz);
+          loco.add(l, r); wheels.push(l, r);
+        });
+        const rL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 4.4), mSilver); rL.position.set(-1.3, 0.72, 0.8);
+        const rR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 4.4), mSilver); rR.position.set(1.3, 0.72, 0.8);
+        loco.add(rL, rR); rods.push(rL, rR);
+        scene.add(loco); cars.push({ group: loco, offsetS: 0 });
+        for (let i = 1; i <= 2; i++) { const w = buildWagon(wagonType, wheels, false); scene.add(w); cars.push({ group: w, offsetS: -i * 15.6 }); }
+      }
+      // SpotLight lampu sorot depan kereta
+      headLight = new THREE.SpotLight(0xfff7cc, 0, 85, Math.PI / 5, 0.45, 1);
+      headLight.position.set(0, 3.4, 6.8);
+      headTarget = new THREE.Object3D(); headTarget.position.set(0, 0.5, 42);
+      cars[0].group.add(headLight); cars[0].group.add(headTarget);
+      headLight.target = headTarget;
+      return { cars, wheels, rods, doors, headLight, lampBulbs };
+    }
+    function disposeConsist(c) { if (c) c.cars.forEach(x => scene.remove(x.group)); }
+    function positionConsist(c, headS, lat = 0, rev = false, sway = 0) {
+      for (let i = 0; i < c.cars.length; i++) {
+        const car = c.cars[i];
+        const sp = sampleLUT(headS + (rev ? -car.offsetS : car.offsetS), lat, _tmp);
+        car.group.position.set(sp.x, sway, sp.z);
+        car.group.rotation.y = sp.yaw + (rev ? Math.PI : 0);
+      }
+    }
+
+    /* =========================================================================
+       9. STATE, SETTINGS, PAUSE MENU & TOUCHSCREEN POINTER EVENTS
+    ========================================================================= */
+    const state = {
+      started: false, paused: false, trainType: "cc206", wagonType: "passenger",
+      mode: "masinis", timeOfDay: "pagi", weather: "cerah", quality: "med",
+      camMode: "follow", orbitYaw: 0.45, orbitPitch: 0.24, orbitDist: 21,
+      s: STATIONS[0].s, speed: 0, notch: 0, reverser: 1, braking: false, emergency: false,
+      doorsOpen: false, lightsOn: false, currSt: 0, nextSt: 1, score: 0, npcDwell: 0
+    };
+    let playerConsist = buildTrainConsist(state.trainType, state.wagonType);
+    let npcConsist = buildTrainConsist("krl", "passenger");
+    let npcS = totalLength * 0.3;
+
+    function updateTrainControlsVisibility() {
+      const isKrl = state.trainType === "krl";
+      document.getElementById("btnDoors").classList.toggle("hidden", !isKrl);
+      if (!isKrl) state.doorsOpen = false;
+    }
+    function applyLights() {
+      if (playerConsist && playerConsist.headLight) {
+        playerConsist.headLight.intensity = state.lightsOn ? 3.8 : 0;
+        playerConsist.lampBulbs.forEach(b => b.material.color.setHex(state.lightsOn ? 0xffffff : 0x334155));
+      }
+      const btn = document.getElementById("btnLight");
+      if (btn) btn.className = `btn-ui px-2 py-2 rounded-xl text-[11px] font-bold text-white cursor-pointer ${state.lightsOn ? "bg-yellow-400 text-slate-900 shadow-lg shadow-yellow-400/50" : "bg-slate-700 hover:bg-slate-600"}`;
+    }
+    updateTrainControlsVisibility();
+    applyLights();
+    function applyEnv() {
+      const tod = state.timeOfDay, w = state.weather;
+      const isNight = tod === "malam";
+      scene.background.setHex(tod === "pagi" ? (w === "hujan" ? 0x64748b : 0x87ceeb) : (tod === "senja" ? 0xc2410c : 0x0b1120));
+      scene.fog.color.copy(scene.background);
+      scene.fog.density = w === "kabut" ? 0.0055 : (w === "hujan" ? 0.0028 : 0.0014);
+      ambientLight.intensity = isNight ? 0.45 : (tod === "senja" ? 0.58 : 0.75);
+      dirLight.intensity = isNight ? 0.25 : (tod === "senja" ? 0.75 : 0.85);
+      bldgInst.material = isNight ? bNightMat : bDayMat;
+      rainLines.visible = w === "hujan";
+      document.querySelectorAll(".menu-time-btn").forEach(b => b.classList.toggle("chip-active", b.dataset.menuTime === tod));
+      document.getElementById("menuWeatherSelect").value = w;
+      document.getElementById("pauseTimeSelect").value = tod;
+      document.getElementById("pauseWeatherSelect").value = w;
+    }
+
+    function togglePause(force) {
+      if (!state.started) return;
+      state.paused = typeof force === "boolean" ? force : !state.paused;
+      const modal = document.getElementById("pauseModal");
+      modal.classList.toggle("hidden", !state.paused);
+      modal.classList.toggle("flex", state.paused);
+      if (state.paused) updateMusicUI();
+    }
+
+    function rebuildPlayer() {
+      disposeConsist(playerConsist);
+      playerConsist = buildTrainConsist(state.trainType, state.wagonType);
+      updateTrainControlsVisibility();
+      applyLights();
+    }
+
+    // Bind Menu & Controls
+    document.querySelectorAll(".menu-train-btn").forEach(b => b.addEventListener("click", () => {
+      state.trainType = b.dataset.menuTrain;
+      document.querySelectorAll(".menu-train-btn").forEach(x => x.classList.toggle("card-active", x === b));
+      rebuildPlayer();
+    }));
+    document.querySelectorAll(".menu-wagon-btn").forEach(b => b.addEventListener("click", () => {
+      state.wagonType = b.dataset.menuWagon;
+      document.querySelectorAll(".menu-wagon-btn").forEach(x => x.classList.toggle("card-active", x === b));
+      rebuildPlayer();
+    }));
+    document.querySelectorAll(".menu-mode-btn").forEach(b => b.addEventListener("click", () => {
+      state.mode = b.dataset.menuMode;
+      document.querySelectorAll(".menu-mode-btn").forEach(x => x.classList.toggle("chip-active", x === b));
+      document.getElementById("driverConsole").classList.toggle("hidden", state.mode === "npc");
+      document.getElementById("npcConsole").classList.toggle("hidden", state.mode !== "npc");
+    }));
+    document.querySelectorAll(".menu-time-btn").forEach(b => b.addEventListener("click", () => { state.timeOfDay = b.dataset.menuTime; applyEnv(); }));
+    document.getElementById("menuWeatherSelect").addEventListener("change", e => { state.weather = e.target.value; applyEnv(); });
+    document.getElementById("menuQualitySelect").addEventListener("change", e => applyQuality(e.target.value));
+    document.getElementById("pauseQualitySelect").addEventListener("change", e => applyQuality(e.target.value));
+    document.getElementById("pauseTimeSelect").addEventListener("change", e => { state.timeOfDay = e.target.value; applyEnv(); });
+    document.getElementById("pauseWeatherSelect").addEventListener("change", e => { state.weather = e.target.value; applyEnv(); });
+    document.getElementById("btnMusicMenu").addEventListener("click", () => audio.toggleMusic());
+    document.getElementById("btnNextTrackMenu").addEventListener("click", () => audio.nextTrack());
+    document.getElementById("btnPauseMusicToggle").addEventListener("click", () => audio.toggleMusic());
+    document.getElementById("btnPauseNextTrack").addEventListener("click", () => audio.nextTrack());
+    document.getElementById("sfxVolSlider").addEventListener("input", e => {
+      audio.sfxVol = e.target.value / 100;
+      document.getElementById("sfxVolLabel").textContent = `${e.target.value}%`;
+    });
+
+    document.getElementById("btnStart").addEventListener("click", () => {
+      audio.init(); if (!audio.musicOn) audio.toggleMusic();
+      state.started = true; state.paused = false;
+      document.getElementById("splashOverlay").classList.add("hidden");
+      document.getElementById("hudTop").classList.remove("hidden");
+      document.getElementById("hudBottom").classList.remove("hidden");
+      audio.chime(); toast(`Berangkat dari Gambir (${TRAIN_SPECS[state.trainType].name})`);
+    });
+    document.getElementById("btnOpenMenu").addEventListener("click", () => togglePause(true));
+    document.getElementById("btnClosePauseX").addEventListener("click", () => togglePause(false));
+    document.getElementById("btnResume").addEventListener("click", () => togglePause(false));
+    document.getElementById("btnReturnHome").addEventListener("click", () => {
+      state.paused = false; state.started = false;
+      state.s = STATIONS[0].s; state.speed = 0; state.notch = 0; state.braking = false; state.emergency = false; state.doorsOpen = false;
+      state.currSt = 0; state.nextSt = 1; state.score = 0;
+      document.getElementById("throttleSlider").value = 0;
+      document.getElementById("pauseModal").classList.add("hidden"); document.getElementById("pauseModal").classList.remove("flex");
+      document.getElementById("hudTop").classList.add("hidden"); document.getElementById("hudBottom").classList.add("hidden");
+      document.getElementById("splashOverlay").classList.remove("hidden");
+    });
+
+    document.getElementById("btnCamera").addEventListener("click", () => {
+      state.camMode = CAM_MODES[(CAM_MODES.indexOf(state.camMode) + 1) % CAM_MODES.length];
+      document.getElementById("camLabel").textContent = CAM_LABELS[state.camMode];
+    });
+    document.getElementById("throttleSlider").addEventListener("input", e => {
+      if (state.doorsOpen) { e.target.value = 0; return; }
+      state.braking = false; state.emergency = false; state.notch = parseInt(e.target.value, 10);
+    });
+    document.getElementById("btnRev").addEventListener("click", () => {
+      if (Math.abs(state.speed) > 1.5) return;
+      state.reverser = state.reverser === 1 ? -1 : 1;
+      const lbl = state.reverser === 1 ? "MAJU" : "MUNDUR";
+      document.getElementById("btnRev").textContent = `↕ ${lbl}`; document.getElementById("hudRev").textContent = lbl;
+    });
+    document.getElementById("btnBrake").addEventListener("click", () => { state.notch = 0; document.getElementById("throttleSlider").value = 0; state.braking = !state.braking; state.emergency = false; });
+    document.getElementById("btnEmergency").addEventListener("click", () => { state.notch = 0; document.getElementById("throttleSlider").value = 0; state.emergency = true; state.braking = true; toast("REM DARURAT!", "border-red-500 text-red-300"); });
+    document.getElementById("btnLight").addEventListener("click", () => {
+      state.lightsOn = !state.lightsOn; applyLights();
+      toast(state.lightsOn ? "Lampu kereta: NYALA" : "Lampu kereta: MATI", "border-yellow-400/60 text-yellow-300");
+    });
+    // Tombol Klakson: tekan & tahan bersuara terus, lepas berhenti
+    const btnHorn = document.getElementById("btnHorn");
+    btnHorn.addEventListener("pointerdown", e => { e.preventDefault(); audio.startHorn(state.trainType); });
+    btnHorn.addEventListener("pointerup", () => audio.stopHorn());
+    btnHorn.addEventListener("pointerleave", () => audio.stopHorn());
+    btnHorn.addEventListener("pointercancel", () => audio.stopHorn());
+    window.addEventListener("pointerup", () => audio.stopHorn());
+    document.getElementById("btnDoors").addEventListener("click", () => {
+      if (state.trainType !== "krl") return;
+      if (Math.abs(state.speed) > 1.5) return;
+      state.doorsOpen = !state.doorsOpen;
+      if (state.doorsOpen) {
+        audio.chime();
+        const t = STATIONS[state.nextSt];
+        if (t && Math.abs(wrapS(state.s - t.s)) < 48) {
+          state.score += 1000; state.currSt = state.nextSt; state.nextSt = (state.nextSt + 1) % STATIONS.length;
+          toast(`Tiba di ${t.name}! (+1000)`, "border-amber-400 text-amber-300");
+        }
+      }
+    });
+
+    window.addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      if (k === "escape") { togglePause(); return; }
+      if (!state.started || state.paused) return;
+      if (k === "h" || k === " ") { e.preventDefault(); if (!e.repeat) audio.startHorn(state.trainType); }
+      else if (k === "c") document.getElementById("btnCamera").click();
+      else if (state.mode === "masinis") {
+        if (k === "w" || e.key === "ArrowUp") { state.braking = false; state.notch = Math.min(8, state.notch + 1); document.getElementById("throttleSlider").value = state.notch; }
+        else if (k === "s" || e.key === "ArrowDown") { state.notch = Math.max(0, state.notch - 1); document.getElementById("throttleSlider").value = state.notch; }
+        else if (k === "b") document.getElementById("btnBrake").click();
+        else if (k === "r") document.getElementById("btnRev").click();
+        else if (k === "p" && state.trainType === "krl") document.getElementById("btnDoors").click();
+      }
+    });
+    window.addEventListener("keyup", e => {
+      const k = e.key.toLowerCase();
+      if (k === "h" || k === " ") audio.stopHorn();
+    });
+
+    window.addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      if (k === "escape") { togglePause(); return; }
+      if (!state.started || state.paused) return;
+      if (k === "h" || k === " ") { e.preventDefault(); audio.horn(state.trainType); }
+      else if (k === "c") document.getElementById("btnCamera").click();
+      else if (state.mode === "masinis") {
+        if (k === "w" || e.key === "ArrowUp") { state.braking = false; state.notch = Math.min(8, state.notch + 1); document.getElementById("throttleSlider").value = state.notch; }
+        else if (k === "s" || e.key === "ArrowDown") { state.notch = Math.max(0, state.notch - 1); document.getElementById("throttleSlider").value = state.notch; }
+        else if (k === "b") document.getElementById("btnBrake").click();
+        else if (k === "r") document.getElementById("btnRev").click();
+        else if (k === "p") document.getElementById("btnDoors").click();
+      }
+    });
+
+    // Pointer Events responsif (drag orbit + pinch-to-zoom 2 jari)
+    const pointers = new Map();
+    let lastPinchDist = null;
+    renderer.domElement.addEventListener("pointerdown", e => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const pts = [...pointers.values()];
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+    renderer.domElement.addEventListener("pointermove", e => {
+      if (!pointers.has(e.pointerId)) return;
+      const prev = pointers.get(e.pointerId);
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const pts = [...pointers.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinchDist) state.orbitDist = Math.max(12, Math.min(44, state.orbitDist - (dist - lastPinchDist) * 0.08));
+        lastPinchDist = dist;
+      } else if (state.camMode === "follow") {
+        state.orbitYaw -= dx * 0.008;
+        state.orbitPitch = Math.max(0.08, Math.min(0.68, state.orbitPitch + dy * 0.006));
+      }
+    });
+    const endPtr = e => { pointers.delete(e.pointerId); if (pointers.size < 2) lastPinchDist = null; };
+    window.addEventListener("pointerup", endPtr); window.addEventListener("pointercancel", endPtr);
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    /* =========================================================================
+       10. MAIN LOOP (OPTIMIZED 60 FPS)
+    ========================================================================= */
+    let lastTime = performance.now(), fpsFrames = 0, fpsAcc = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
+
+      fpsFrames++; fpsAcc += dt;
+      if (fpsAcc >= 0.5) {
+        document.getElementById("fpsCounter").textContent = Math.round(fpsFrames / fpsAcc);
+        fpsFrames = 0; fpsAcc = 0;
+      }
+
+      if (state.paused) { renderer.render(scene, camera); return; }
+
+      const spec = TRAIN_SPECS[state.trainType];
+      if (state.started && state.mode === "npc") {
+        const target = STATIONS[state.nextSt];
+        const dist = wrapS(target.s - state.s);
+        if (state.npcDwell > 0) {
+          state.npcDwell -= dt;
+          if (state.npcDwell <= 0) { state.doorsOpen = false; state.braking = false; audio.horn(state.trainType); }
+        } else if (dist < 6 && state.speed < 2) {
+          state.speed = 0; state.notch = 0; state.braking = true; state.doorsOpen = true; state.npcDwell = 3;
+          state.score += 500; state.currSt = state.nextSt; state.nextSt = (state.nextSt + 1) % STATIONS.length;
+        } else if (dist < 110) {
+          state.notch = 0; state.braking = state.speed > Math.max(8, dist * 0.35);
+          document.getElementById("npcText").textContent = `AI: Masuk Stasiun ${target.name}`;
+        } else {
+          state.notch = 6; state.braking = false;
+          document.getElementById("npcText").textContent = `AI: Menuju ${target.name} (${Math.round(dist)} m)`;
+        }
+      }
+
+      if (state.doorsOpen) { state.speed = 0; state.notch = 0; }
+      else if (state.emergency) { state.speed = Math.max(0, state.speed - spec.emerg * 9 * dt); if (state.speed === 0) state.emergency = false; }
+      else if (state.braking) { state.speed = Math.max(0, state.speed - spec.brake * 7 * dt); }
+      else if (state.notch > 0) {
+        const tgt = (state.notch / 8) * spec.maxSpeed;
+        state.speed = state.speed < tgt ? Math.min(tgt, state.speed + spec.accel * state.notch * 3.8 * dt) : Math.max(tgt, state.speed - 1.2 * dt);
+      } else { state.speed = Math.max(0, state.speed - 1.4 * dt); }
+
+      const deltaS = (state.speed * 0.28) * dt * state.reverser;
+      state.s = wrapS(state.s + deltaS);
+      positionConsist(playerConsist, state.s, 0, false, state.speed > 5 ? Math.sin(now * 0.015) * 0.02 : 0);
+      for (let i = 0; i < playerConsist.wheels.length; i++) playerConsist.wheels[i].rotation.x += deltaS * 1.3;
+      if (playerConsist.doors && playerConsist.doors.length) {
+        const doorTarget = state.doorsOpen ? 0.56 : 0;
+        for (let i = 0; i < playerConsist.doors.length; i++) {
+          const d = playerConsist.doors[i];
+          const tz = d.baseZ + d.slideDir * doorTarget;
+          d.mesh.position.z += (tz - d.mesh.position.z) * Math.min(1, dt * 5);
+        }
+      }
+      if (playerConsist.rods.length) {
+        const a = state.s * 1.3;
+        playerConsist.rods.forEach(r => { r.position.y = 0.72 + Math.sin(a) * 0.22; r.position.z = 0.8 + Math.cos(a) * 0.22; });
+      }
+
+      npcS = wrapS(npcS - 14 * dt);
+      positionConsist(npcConsist, npcS, 5.2, true, 0);
+
+      let nearCrossing = false; const blink = Math.floor(now / 280) % 2 === 0;
+      crossingGates.forEach(cg => {
+        const d = Math.min(wrapS(state.s - cg.s), wrapS(cg.s - state.s));
+        const closed = d < 90; if (closed) nearCrossing = true;
+        cg.pivots.forEach(p => { p.rotation.x += ((closed ? 0 : -Math.PI / 2.2) - p.rotation.x) * Math.min(1, dt * 4); });
+        cg.lamps.forEach((l, i) => l.material.color.setHex(closed && (i === 0 ? blink : !blink) ? 0xff1111 : 0x450a0a));
+      });
+
+      vehicles.forEach(v => {
+        const stop = crossingGates.some(cg => {
+          const td = Math.min(wrapS(state.s - cg.s), wrapS(cg.s - state.s));
+          const vd = Math.min(wrapS(v.s - cg.s), wrapS(cg.s - v.s));
+          return td < 90 && vd < 16;
+        });
+        if (!stop) v.s = wrapS(v.s + v.speed * v.dir * dt);
+        const vp = sampleLUT(v.s, v.lat, _tmp);
+        v.mesh.position.set(vp.x, 0, vp.z); v.mesh.rotation.y = vp.yaw + (v.dir === -1 ? Math.PI : 0);
+      });
+
+      const head = sampleLUT(state.s, 0, _tmp);
+      if (state.weather === "hujan") {
+        rainLines.position.set(head.x, 0, head.z);
+        const rp = rainGeo.attributes.position.array;
+        for (let i = 0; i < rainCount; i++) {
+          rp[i * 6 + 1] -= 38 * dt; rp[i * 6 + 4] -= 38 * dt;
+          if (rp[i * 6 + 1] < 0) { rp[i * 6 + 1] = 44; rp[i * 6 + 4] = 41.4; }
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+
+      if (!state.started) {
+        const t = now * 0.00028;
+        camera.position.set(head.x + Math.sin(t) * 19, 5.2, head.z + Math.cos(t) * 19);
+        camera.lookAt(head.x, 2.2, head.z);
+      } else if (state.camMode === "cab") {
+        camera.position.set(head.x + head.tx * 6.4, 3.25, head.z + head.tz * 6.4);
+        camera.lookAt(head.x + head.tx * 55, 2.2, head.z + head.tz * 55);
+      } else if (state.camMode === "side") {
+        camera.position.set(head.x - head.rx * 16, 3.6, head.z - head.rz * 16);
+        camera.lookAt(head.x, 2.2, head.z);
+      } else if (state.camMode === "passenger") {
+        const cs = sampleLUT(state.s - 15.6, 0, _tmp);
+        camera.position.set(cs.x + cs.rx * 1.35, 2.65, cs.z + cs.rz * 1.35);
+        camera.lookAt(head.x + head.tx * 35, 2.2, head.z + head.tz * 35);
+      } else {
+        const ang = head.yaw + Math.PI + state.orbitYaw;
+        camera.position.set(
+          head.x + Math.sin(ang) * Math.cos(state.orbitPitch) * state.orbitDist,
+          2.6 + Math.sin(state.orbitPitch) * state.orbitDist,
+          head.z + Math.cos(ang) * Math.cos(state.orbitPitch) * state.orbitDist
+        );
+        camera.lookAt(head.x, 2.2, head.z);
+      }
+
+      audio.stepMusic(Math.min(1, Math.abs(state.speed) / 120), dt);
+      audio.updateLoops(state.trainType, state.speed, state.braking, state.emergency, state.weather, nearCrossing, dt);
+
+      if (state.started) {
+        const t = STATIONS[state.nextSt], dist = Math.round(wrapS(t.s - state.s));
+        document.getElementById("hudSpeed").textContent = Math.round(state.speed);
+        document.getElementById("hudNotch").textContent = `${state.notch}/8`;
+        document.getElementById("hudScore").textContent = state.score;
+        document.getElementById("hudScoreAlt").textContent = state.score;
+        document.getElementById("hudCurrSt").textContent = STATIONS[state.currSt].name;
+        document.getElementById("hudNextSt").textContent = t.name;
+        document.getElementById("hudDist").textContent = `${dist} m`;
+        document.getElementById("hudCurrStM").textContent = STATIONS[state.currSt].name;
+        document.getElementById("hudNextStM").textContent = t.name;
+        document.getElementById("hudDistM").textContent = `${dist} m`;
+        document.getElementById("hudRouteBar").style.width = `${Math.round((state.s / totalLength) * 100)}%`;
+        const dEl = document.getElementById("hudDoors");
+        dEl.textContent = state.doorsOpen ? "BUKA" : "TUTUP";
+        dEl.className = state.doorsOpen ? "font-bold text-emerald-400" : "font-bold text-rose-400";
+      }
+      renderer.render(scene, camera);
+    }
+    window.onload = () => requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
