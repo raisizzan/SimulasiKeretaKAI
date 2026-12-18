@@ -15,19 +15,28 @@
       font-family: 'Inter', sans-serif;
     }
     .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
-    #viewport3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    #viewport3d {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+      touch-action: none; cursor: grab;
+    }
+    #viewport3d:active { cursor: grabbing; }
     .glass {
-      background: rgba(10, 16, 30, 0.80);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(10, 16, 30, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(255, 255, 255, 0.14);
     }
-    .btn-ui { transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease; }
-    .btn-ui:active { transform: scale(0.94); }
+    .btn-ui { transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease; }
+    .btn-ui:active { transform: scale(0.95); }
     .chip-active {
       background: rgba(242, 101, 34, 0.94) !important;
       color: #ffffff !important;
       border-color: rgba(255, 255, 255, 0.45) !important;
+    }
+    .card-active {
+      border-color: #f26522 !important;
+      background: rgba(242, 101, 34, 0.18) !important;
+      box-shadow: 0 0 0 1px rgba(242, 101, 34, 0.65);
     }
     input[type="range"].kai-slider {
       -webkit-appearance: none; appearance: none;
@@ -38,11 +47,8 @@
       width: 18px; height: 18px; border-radius: 50%;
       background: #f26522; border: 2px solid #fff; cursor: pointer;
     }
-    @keyframes fadeSlide {
-      from { opacity: 0; transform: translateY(-6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .toast-anim { animation: fadeSlide 0.2s ease-out forwards; }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+    .toast-anim { animation: fadeSlide 0.22s ease-out forwards; }
     @keyframes hornPulse {
       0% { box-shadow: 0 0 0 0 rgba(242, 101, 34, 0.85); }
       70% { box-shadow: 0 0 0 18px rgba(242, 101, 34, 0); }
@@ -54,17 +60,14 @@
       border-color: #fde68a !important;
     }
     select.kai-select {
-      background: rgba(15, 23, 42, 0.94);
-      color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 0.75rem;
-      outline: none;
+      background: rgba(15, 23, 42, 0.94); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 0.65rem; outline: none;
     }
   </style>
 </head>
 <body>
 
-  <!-- Container Three.js -->
+  <!-- Canvas 3D -->
   <div id="viewport3d"></div>
 
   <!-- Fallback WebGL -->
@@ -72,238 +75,395 @@
     <div class="glass rounded-3xl p-8 max-w-md w-full shadow-2xl">
       <div class="text-5xl mb-3">🚆</div>
       <h2 class="text-2xl font-extrabold text-white">WebGL Tidak Tersedia</h2>
-      <p class="text-sm text-slate-300 mt-2">
-        Browser atau perangkat Anda belum mendukung WebGL untuk menjalankan <strong>KAI Train Simulator 3D</strong>.
-      </p>
+      <p class="text-sm text-slate-300 mt-2">Browser Anda belum mendukung WebGL untuk menampilkan <strong>KAI Train Simulator 3D</strong>.</p>
     </div>
   </div>
 
   <!-- Toast Notifikasi -->
   <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col items-center gap-2 px-4 w-full max-w-md"></div>
 
-  <!-- MENU UTAMA -->
-  <div id="splashOverlay" class="fixed inset-0 z-50 flex flex-col items-center justify-between py-4 sm:py-6 px-4 bg-gradient-to-t from-slate-950/92 via-slate-950/35 to-slate-950/60 pointer-events-auto overflow-y-auto">
-    <div class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2">
-      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass text-[11px] font-bold tracking-widest uppercase text-orange-400">
+  <!-- =======================================================================
+       MENU UTAMA (HALAMAN DEPAN DENGAN ILUSTRASI SVG AKURAT)
+  ======================================================================== -->
+  <div id="splashOverlay" class="fixed inset-0 z-50 flex flex-col items-center justify-between py-4 px-3 sm:px-6 bg-gradient-to-t from-slate-950/94 via-slate-950/42 to-slate-950/60 overflow-y-auto">
+    <!-- Top bar -->
+    <div class="w-full max-w-6xl flex flex-wrap items-center justify-between gap-2">
+      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-orange-400">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span>60 FPS Optimized &bull; 5 Kereta KAI &bull; 7 Stasiun</span>
+        <span>Closed Loop 7 Stasiun &bull; 60 FPS Optimized</span>
       </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <select id="menuQualitySelect" class="kai-select text-xs font-semibold px-2.5 py-1.5 cursor-pointer" title="Kualitas Grafis">
-          <option value="rendah">Grafis: Rendah</option>
-          <option value="sedang" selected>Grafis: Sedang</option>
-          <option value="tinggi">Grafis: Tinggi</option>
-        </select>
-        <button id="btnMusicMenu" class="glass btn-ui px-3 py-1.5 rounded-full text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer">
-          <span id="musicMenuIcon">🎵</span>
-          <span id="musicMenuText">Musik: OFF</span>
+      <div class="flex items-center gap-1.5">
+        <button id="btnMusicMenu" class="glass btn-ui px-3 py-1.5 rounded-full text-[11px] font-bold text-white flex items-center gap-1.5 cursor-pointer">
+          <span id="musicMenuIcon">🎵</span><span id="musicMenuText">Musik: OFF</span>
         </button>
-        <button id="btnNextTrackMenu" class="glass btn-ui px-2.5 py-1.5 rounded-full text-xs font-bold text-white cursor-pointer" title="Ganti Lagu">⏭</button>
+        <button id="btnNextTrackMenu" class="glass btn-ui px-2.5 py-1.5 rounded-full text-[11px] font-bold text-slate-200 cursor-pointer" title="Ganti Lagu">⏭️</button>
       </div>
     </div>
 
-    <div class="w-full max-w-4xl text-center my-auto py-2">
-      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white drop-shadow-2xl">
+    <!-- Center Card -->
+    <div class="w-full max-w-5xl text-center my-auto py-2">
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-2xl">
         KAI Train Simulator <span class="text-[#f26522]">3D</span>
       </h1>
-      <p class="text-xs sm:text-sm text-slate-200/90 mt-1 max-w-2xl mx-auto">
-        Gambir &rarr; Jatinegara &rarr; Bekasi &rarr; Cikarang &rarr; Bandung &rarr; Yogyakarta &rarr; Surabaya Gubeng
+      <p class="text-[11px] sm:text-xs text-slate-200/90 mt-1">
+        Gambir &rarr; Jatinegara &rarr; Bekasi &rarr; Cikarang &rarr; Bandung &rarr; Yogyakarta &rarr; Surabaya Gubeng &circlearrowleft; Gambir
       </p>
 
-      <div class="glass rounded-3xl p-3.5 sm:p-5 mt-3.5 text-left space-y-3 shadow-2xl">
+      <div class="glass rounded-3xl p-3.5 sm:p-5 mt-3 text-left space-y-3 shadow-2xl">
+        <!-- 1. Pilihan Lokomotif / KRL dengan Gambar SVG -->
         <div>
           <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-2">1. Pilih Lokomotif / KRL</div>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            <button data-menu-train="cc206" class="menu-train-btn chip-active btn-ui p-2 rounded-xl bg-white/5 border border-white/10 text-left cursor-pointer">
-              <div class="text-xs font-extrabold text-white">CC 206 13 73</div>
-              <div class="text-[10px] text-slate-200/80">Double Cab Oranye</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            <!-- CC 206 -->
+            <button data-menu-train="cc206" class="menu-train-btn card-active btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <rect x="6" y="48" width="168" height="7" rx="2" fill="#1e293b"/>
+                  <polygon points="8,48 18,48 14,58 6,58" fill="#dc2626"/>
+                  <polygon points="162,48 172,48 174,58 166,58" fill="#dc2626"/>
+                  <rect x="14" y="16" width="32" height="32" rx="4" fill="#f1f5f9"/>
+                  <rect x="134" y="16" width="32" height="32" rx="4" fill="#f1f5f9"/>
+                  <rect x="44" y="20" width="92" height="28" fill="#f1f5f9"/>
+                  <rect x="14" y="34" width="152" height="12" fill="#f26522"/>
+                  <rect x="18" y="20" width="12" height="11" rx="1" fill="#0f172a"/>
+                  <rect x="150" y="20" width="12" height="11" rx="1" fill="#0f172a"/>
+                  <text x="90" y="32" font-size="11" font-weight="900" text-anchor="middle" fill="#0f2957" font-family="Arial">K<tspan fill="#f26522">A</tspan>I</text>
+                  <circle cx="32" cy="56" r="5" fill="#475569"/><circle cx="48" cy="56" r="5" fill="#475569"/><circle cx="64" cy="56" r="5" fill="#475569"/>
+                  <circle cx="116" cy="56" r="5" fill="#475569"/><circle cx="132" cy="56" r="5" fill="#475569"/><circle cx="148" cy="56" r="5" fill="#475569"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">CC 206 13 73</div>
+              <div class="text-[9px] text-slate-300">Kabin Ganda Putih-Oranye</div>
             </button>
-            <button data-menu-train="cc203" class="menu-train-btn btn-ui p-2 rounded-xl bg-white/5 border border-white/10 text-left cursor-pointer">
-              <div class="text-xs font-extrabold text-white">CC 203 02 03</div>
-              <div class="text-[10px] text-slate-200/80">Hidung Miring Biru</div>
+            <!-- CC 203 -->
+            <button data-menu-train="cc203" class="menu-train-btn btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <rect x="8" y="48" width="164" height="7" rx="2" fill="#1e293b"/>
+                  <polygon points="154,48 169,48 172,58 156,58" fill="#dc2626"/>
+                  <polygon points="16,18 142,18 166,48 16,48" fill="#f1f5f9"/>
+                  <rect x="16" y="34" width="141" height="6" fill="#1d4ed8"/>
+                  <rect x="16" y="42" width="146" height="3" fill="#0f2957"/>
+                  <polygon points="122,22 140,22 152,33 122,33" fill="#0f172a"/>
+                  <text x="72" y="33" font-size="11" font-weight="900" text-anchor="middle" fill="#0f2957" font-family="Arial">K<tspan fill="#f26522">A</tspan>I</text>
+                  <circle cx="34" cy="56" r="5" fill="#475569"/><circle cx="50" cy="56" r="5" fill="#475569"/><circle cx="66" cy="56" r="5" fill="#475569"/>
+                  <circle cx="116" cy="56" r="5" fill="#475569"/><circle cx="132" cy="56" r="5" fill="#475569"/><circle cx="148" cy="56" r="5" fill="#475569"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">CC 203 02 03</div>
+              <div class="text-[9px] text-slate-300">Hidung Miring Livery Biru</div>
             </button>
-            <button data-menu-train="cc201" class="menu-train-btn btn-ui p-2 rounded-xl bg-white/5 border border-white/10 text-left cursor-pointer">
-              <div class="text-xs font-extrabold text-white">CC 201 89 16</div>
-              <div class="text-[10px] text-slate-200/80">U18C Tosca-Oranye</div>
+            <!-- CC 201 -->
+            <button data-menu-train="cc201" class="menu-train-btn btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <rect x="8" y="47" width="164" height="7" rx="2" fill="#0f766e"/>
+                  <polygon points="154,48 169,48 172,58 156,58" fill="#dc2626"/>
+                  <rect x="16" y="21" width="100" height="26" fill="#f1f5f9"/>
+                  <rect x="114" y="13" width="30" height="34" rx="2" fill="#f1f5f9"/>
+                  <rect x="144" y="29" width="22" height="18" rx="3" fill="#f1f5f9"/>
+                  <rect x="16" y="34" width="150" height="10" fill="#f26522"/>
+                  <rect x="118" y="17" width="20" height="10" fill="#0f172a"/>
+                  <text x="66" y="32" font-size="11" font-weight="900" text-anchor="middle" fill="#0f2957" font-family="Arial">K<tspan fill="#f26522">A</tspan>I</text>
+                  <circle cx="34" cy="56" r="5" fill="#475569"/><circle cx="50" cy="56" r="5" fill="#475569"/><circle cx="66" cy="56" r="5" fill="#475569"/>
+                  <circle cx="116" cy="56" r="5" fill="#475569"/><circle cx="132" cy="56" r="5" fill="#475569"/><circle cx="148" cy="56" r="5" fill="#475569"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">CC 201 89 16</div>
+              <div class="text-[9px] text-slate-300">Skirt Hijau Toska GE U18C</div>
             </button>
-            <button data-menu-train="krl" class="menu-train-btn btn-ui p-2 rounded-xl bg-white/5 border border-white/10 text-left cursor-pointer">
-              <div class="text-xs font-extrabold text-white">KRL JR 205</div>
-              <div class="text-[10px] text-slate-200/80">12SF Jakarta Kota</div>
+            <!-- KRL JR 205 -->
+            <button data-menu-train="krl" class="menu-train-btn btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <line x1="10" y1="7" x2="170" y2="7" stroke="#64748b" stroke-width="1.5"/>
+                  <polyline points="68,17 78,7 88,17" fill="none" stroke="#94a3b8" stroke-width="2"/>
+                  <rect x="14" y="17" width="152" height="32" rx="4" fill="#cbd5e1"/>
+                  <rect x="14" y="34" width="152" height="6" fill="#dc2626"/>
+                  <rect x="14" y="40" width="152" height="2" fill="#ffffff"/>
+                  <rect x="146" y="19" width="18" height="22" rx="2" fill="#090d16"/>
+                  <text x="155" y="29" font-size="6" fill="#fb923c" text-anchor="middle" font-weight="700">12SF</text>
+                  <polygon points="152,49 169,49 167,58 150,58" fill="#dc2626"/>
+                  <rect x="30" y="24" width="22" height="10" fill="#1e293b"/><rect x="64" y="24" width="22" height="10" fill="#1e293b"/><rect x="98" y="24" width="22" height="10" fill="#1e293b"/>
+                  <rect x="64" y="49" width="38" height="7" fill="#0284c7"/>
+                  <circle cx="36" cy="56" r="4.5" fill="#475569"/><circle cx="50" cy="56" r="4.5" fill="#475569"/>
+                  <circle cx="122" cy="56" r="4.5" fill="#475569"/><circle cx="136" cy="56" r="4.5" fill="#475569"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">KRL JR 205</div>
+              <div class="text-[9px] text-slate-300">12SF Jakarta Kota</div>
             </button>
-            <button data-menu-train="steam" class="menu-train-btn btn-ui p-2 rounded-xl bg-white/5 border border-white/10 text-left cursor-pointer col-span-2 sm:col-span-1">
-              <div class="text-xs font-extrabold text-white">Uap Heritage</div>
-              <div class="text-[10px] text-slate-200/80">Boiler &amp; Piston</div>
+            <!-- Uap Heritage -->
+            <button data-menu-train="steam" class="menu-train-btn btn-ui p-2 rounded-2xl bg-white/5 border border-white/15 text-left cursor-pointer col-span-2 sm:col-span-1">
+              <div class="bg-slate-900/80 rounded-xl p-1.5 mb-1.5 flex items-center justify-center h-16">
+                <svg viewBox="0 0 180 70" class="w-full h-full">
+                  <rect x="12" y="24" width="50" height="24" fill="#1e293b"/>
+                  <rect x="66" y="16" width="32" height="32" fill="#0f172a"/>
+                  <rect x="74" y="20" width="16" height="10" fill="#fbbf24"/>
+                  <rect x="98" y="26" width="60" height="20" rx="5" fill="#0f172a"/>
+                  <rect x="142" y="12" width="10" height="15" fill="#0f172a"/>
+                  <rect x="116" y="19" width="12" height="8" rx="4" fill="#d97706"/>
+                  <rect x="66" y="45" width="96" height="5" fill="#dc2626"/>
+                  <circle cx="28" cy="56" r="5" fill="#dc2626"/><circle cx="48" cy="56" r="5" fill="#dc2626"/>
+                  <circle cx="88" cy="52" r="8" fill="#dc2626"/><circle cx="110" cy="52" r="8" fill="#dc2626"/><circle cx="132" cy="52" r="8" fill="#dc2626"/>
+                  <line x1="88" y1="52" x2="132" y2="52" stroke="#e2e8f0" stroke-width="2.5"/>
+                </svg>
+              </div>
+              <div class="text-[11px] font-extrabold text-white">Uap Heritage</div>
+              <div class="text-[9px] text-slate-300">Boiler &amp; Batang Piston</div>
             </button>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+        <!-- 2. Pilihan Badan Gerbong (Rolling Stock) dengan SVG -->
+        <div>
+          <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1.5">2. Pilih Badan Gerbong (Rolling Stock)</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-menu-wagon="passenger" class="menu-wagon-btn card-active btn-ui p-2 rounded-xl bg-white/5 border border-white/15 flex items-center gap-2 text-left cursor-pointer">
+              <svg viewBox="0 0 80 34" class="w-14 h-7 shrink-0 bg-slate-900/70 rounded p-0.5">
+                <rect x="4" y="6" width="72" height="19" rx="2" fill="#cbd5e1"/>
+                <rect x="4" y="16" width="72" height="4" fill="#f26522"/>
+                <rect x="10" y="9" width="12" height="5" fill="#0f172a"/><rect x="26" y="9" width="12" height="5" fill="#0f172a"/><rect x="42" y="9" width="12" height="5" fill="#0f172a"/><rect x="58" y="9" width="12" height="5" fill="#0f172a"/>
+                <circle cx="18" cy="28" r="3" fill="#64748b"/><circle cx="62" cy="28" r="3" fill="#64748b"/>
+              </svg>
+              <div>
+                <div class="text-[11px] font-bold text-white leading-tight">Penumpang</div>
+                <div class="text-[9px] text-slate-300 hidden sm:block">Stainless KAI Eksekutif</div>
+              </div>
+            </button>
+            <button data-menu-wagon="container" class="menu-wagon-btn btn-ui p-2 rounded-xl bg-white/5 border border-white/15 flex items-center gap-2 text-left cursor-pointer">
+              <svg viewBox="0 0 80 34" class="w-14 h-7 shrink-0 bg-slate-900/70 rounded p-0.5">
+                <rect x="4" y="21" width="72" height="4" fill="#334155"/>
+                <rect x="7" y="6" width="32" height="15" fill="#0284c7"/>
+                <rect x="41" y="6" width="32" height="15" fill="#dc2626"/>
+                <circle cx="18" cy="28" r="3" fill="#64748b"/><circle cx="62" cy="28" r="3" fill="#64748b"/>
+              </svg>
+              <div>
+                <div class="text-[11px] font-bold text-white leading-tight">Kargo Container</div>
+                <div class="text-[9px] text-slate-300 hidden sm:block">Peti Kemas 20ft</div>
+              </div>
+            </button>
+            <button data-menu-wagon="coal" class="menu-wagon-btn btn-ui p-2 rounded-xl bg-white/5 border border-white/15 flex items-center gap-2 text-left cursor-pointer">
+              <svg viewBox="0 0 80 34" class="w-14 h-7 shrink-0 bg-slate-900/70 rounded p-0.5">
+                <polygon points="8,11 72,11 66,24 14,24" fill="#334155"/>
+                <polygon points="10,11 25,5 40,9 55,4 70,11" fill="#090d16"/>
+                <circle cx="18" cy="28" r="3" fill="#64748b"/><circle cx="62" cy="28" r="3" fill="#64748b"/>
+              </svg>
+              <div>
+                <div class="text-[11px] font-bold text-white leading-tight">Batu Bara</div>
+                <div class="text-[9px] text-slate-300 hidden sm:block">Hopper Babaranjang</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Mode, Waktu, Cuaca, Grafis -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           <div>
-            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">2. Mode Bermain</div>
-            <div class="grid grid-cols-2 gap-1.5">
-              <button data-menu-mode="masinis" class="menu-mode-btn chip-active btn-ui py-2 px-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white cursor-pointer">Masinis</button>
-              <button data-menu-mode="npc" class="menu-mode-btn btn-ui py-2 px-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white cursor-pointer">Auto NPC</button>
+            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">Mode</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button data-menu-mode="masinis" class="menu-mode-btn chip-active btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] font-bold text-white cursor-pointer">Masinis</button>
+              <button data-menu-mode="npc" class="menu-mode-btn btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] font-bold text-white cursor-pointer">Auto NPC</button>
             </div>
           </div>
           <div>
-            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">3. Waktu</div>
-            <div class="grid grid-cols-3 gap-1.5">
-              <button data-menu-time="pagi" class="menu-time-btn chip-active btn-ui py-2 px-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px] font-bold text-white cursor-pointer">Pagi</button>
-              <button data-menu-time="senja" class="menu-time-btn btn-ui py-2 px-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px] font-bold text-white cursor-pointer">Senja</button>
-              <button data-menu-time="malam" class="menu-time-btn btn-ui py-2 px-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px] font-bold text-white cursor-pointer">Malam</button>
+            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">Waktu</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button data-menu-time="pagi" class="menu-time-btn chip-active btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Pagi</button>
+              <button data-menu-time="senja" class="menu-time-btn btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Senja</button>
+              <button data-menu-time="malam" class="menu-time-btn btn-ui py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Malam</button>
             </div>
           </div>
           <div>
-            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">4. Cuaca</div>
-            <div class="grid grid-cols-4 gap-1">
-              <button data-menu-weather="cerah" class="menu-weather-btn chip-active btn-ui py-2 px-1 rounded-xl bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Cerah</button>
-              <button data-menu-weather="berawan" class="menu-weather-btn btn-ui py-2 px-1 rounded-xl bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Awan</button>
-              <button data-menu-weather="hujan" class="menu-weather-btn btn-ui py-2 px-1 rounded-xl bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Hujan</button>
-              <button data-menu-weather="kabut" class="menu-weather-btn btn-ui py-2 px-1 rounded-xl bg-white/5 border border-white/10 text-[10px] font-bold text-white cursor-pointer">Kabut</button>
-            </div>
+            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">Cuaca</div>
+            <select id="menuWeatherSelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+              <option value="cerah">☀️ Cerah</option>
+              <option value="berawan">☁️ Berawan</option>
+              <option value="hujan">🌧️ Hujan (Rintik 3D)</option>
+              <option value="kabut">🌫️ Berkabut</option>
+            </select>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300 mb-1">Kualitas Grafis</div>
+            <select id="menuQualitySelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+              <option value="low">Rendah (Super Ringan)</option>
+              <option value="med" selected>Sedang (Rekomendasi 60 FPS)</option>
+              <option value="high">Tinggi (Detail Maksimal)</option>
+            </select>
           </div>
         </div>
       </div>
 
-      <button id="btnStart" class="btn-ui mt-4 px-12 py-3.5 rounded-2xl font-extrabold text-sm sm:text-base tracking-wider text-white bg-gradient-to-r from-[#f26522] to-amber-500 hover:from-orange-500 hover:to-yellow-500 shadow-2xl shadow-orange-600/40 border border-white/25 cursor-pointer">
+      <button id="btnStart" class="btn-ui mt-3.5 px-12 py-3 rounded-2xl font-extrabold text-sm sm:text-base tracking-wider text-white bg-gradient-to-r from-[#f26522] to-amber-500 hover:from-orange-500 hover:to-yellow-500 shadow-2xl shadow-orange-600/40 border border-white/25 cursor-pointer">
         MULAI PERJALANAN
       </button>
     </div>
 
-    <div class="text-[11px] text-slate-300/80 text-center">
-      Shortcut: <span class="font-mono-tech text-white">W/S</span> Gas &bull; <span class="font-mono-tech text-white">B</span> Rem &bull; <span class="font-mono-tech text-white">R</span> Arah &bull; <span class="font-mono-tech text-white">P</span> Pintu &bull; <span class="font-mono-tech text-white">H/Spasi</span> Klakson &bull; <span class="font-mono-tech text-white">C</span> Kamera
+    <div class="text-[10px] sm:text-[11px] text-slate-300/80 text-center">
+      <span class="font-mono-tech text-white">Esc</span> Menu &bull; <span class="font-mono-tech text-white">W/S</span> Gas &bull; <span class="font-mono-tech text-white">B</span> Rem &bull; <span class="font-mono-tech text-white">R</span> Arah &bull; <span class="font-mono-tech text-white">P</span> Pintu &bull; <span class="font-mono-tech text-white">H/Spasi</span> Klakson &bull; <span class="font-mono-tech text-white">C</span> Kamera
     </div>
   </div>
 
-  <!-- TOP COMPACT HUD -->
-  <header id="hudTop" class="fixed top-0 left-0 right-0 z-30 p-2 hidden pointer-events-none">
-    <div class="max-w-[1460px] mx-auto flex flex-wrap items-center justify-between gap-1.5 pointer-events-auto">
-      <div class="glass rounded-xl p-1 flex items-center gap-1 shadow-lg overflow-x-auto max-w-full">
-        <button data-train="cc206" class="train-btn chip-active btn-ui px-2 py-1 rounded-lg text-[10px] font-bold text-slate-200 border border-transparent whitespace-nowrap cursor-pointer">CC 206</button>
-        <button data-train="cc203" class="train-btn btn-ui px-2 py-1 rounded-lg text-[10px] font-bold text-slate-200 border border-transparent whitespace-nowrap cursor-pointer">CC 203</button>
-        <button data-train="cc201" class="train-btn btn-ui px-2 py-1 rounded-lg text-[10px] font-bold text-slate-200 border border-transparent whitespace-nowrap cursor-pointer">CC 201</button>
-        <button data-train="krl" class="train-btn btn-ui px-2 py-1 rounded-lg text-[10px] font-bold text-slate-200 border border-transparent whitespace-nowrap cursor-pointer">KRL 205</button>
-        <button data-train="steam" class="train-btn btn-ui px-2 py-1 rounded-lg text-[10px] font-bold text-slate-200 border border-transparent whitespace-nowrap cursor-pointer">Uap</button>
+  <!-- =======================================================================
+       TOP HUD SAAT BERMAIN (TOMBOL MENU, FPS, RUTE)
+  ======================================================================== -->
+  <header id="hudTop" class="fixed top-0 left-0 right-0 z-30 p-2 sm:p-2.5 hidden pointer-events-none">
+    <div class="max-w-[1460px] mx-auto flex items-center justify-between gap-2 pointer-events-auto">
+      <div class="flex items-center gap-1.5">
+        <button id="btnOpenMenu" class="glass btn-ui px-3 py-1.5 rounded-xl text-xs font-extrabold text-white border border-orange-400/50 shadow-lg flex items-center gap-1.5 cursor-pointer hover:bg-white/10">
+          <span>☰</span><span>MENU</span>
+        </button>
+        <div class="glass px-2.5 py-1.5 rounded-xl text-[10px] font-mono-tech font-bold text-emerald-400">
+          FPS: <span id="fpsCounter">60</span>
+        </div>
       </div>
 
-      <div class="flex items-center gap-1 flex-wrap">
-        <span id="fpsBadge" class="glass font-mono-tech text-[10px] font-bold px-2 py-1.5 rounded-xl text-emerald-400">60 FPS</span>
-        <select id="hudQualitySelect" class="kai-select text-[10px] font-bold px-1.5 py-1.5 cursor-pointer" title="Kualitas Grafis">
-          <option value="rendah">Rendah</option>
-          <option value="sedang" selected>Sedang</option>
-          <option value="tinggi">Tinggi</option>
-        </select>
-
-        <div class="glass rounded-xl p-1 flex items-center gap-0.5 shadow-lg">
-          <button data-mode="masinis" class="mode-btn chip-active btn-ui px-2 py-1 rounded-lg text-[10px] font-bold text-slate-200 cursor-pointer">Masinis</button>
-          <button data-mode="npc" class="mode-btn btn-ui px-2 py-1 rounded-lg text-[10px] font-bold text-slate-200 cursor-pointer">NPC</button>
+      <div class="glass rounded-xl px-3 py-1.5 shadow-lg flex-1 max-w-md hidden sm:block">
+        <div class="flex items-center justify-between text-[11px]">
+          <div class="font-bold text-white truncate">
+            <span id="hudCurrSt" class="text-slate-300">Gambir</span>
+            <span class="text-orange-400 mx-1">&rarr;</span>
+            <span id="hudNextSt" class="text-emerald-400">Jatinegara</span>
+          </div>
+          <div class="flex items-center gap-2 font-mono-tech shrink-0">
+            <span id="hudDist" class="text-white font-bold">0 m</span>
+            <span class="text-amber-400 font-bold">★ <span id="hudScore">0</span></span>
+          </div>
         </div>
-
-        <div class="glass rounded-xl p-1 flex items-center gap-0.5 shadow-lg">
-          <button data-time="pagi" class="time-btn chip-active btn-ui px-1.5 py-1 rounded-lg text-[10px] font-bold text-slate-200 cursor-pointer">Pagi</button>
-          <button data-time="senja" class="time-btn btn-ui px-1.5 py-1 rounded-lg text-[10px] font-bold text-slate-200 cursor-pointer">Senja</button>
-          <button data-time="malam" class="time-btn btn-ui px-1.5 py-1 rounded-lg text-[10px] font-bold text-slate-200 cursor-pointer">Malam</button>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+          <div id="hudRouteBar" class="h-full bg-gradient-to-r from-[#0f2957] via-[#f26522] to-emerald-400" style="width: 0%;"></div>
         </div>
+      </div>
 
-        <select id="hudWeatherSelect" class="kai-select text-[10px] font-bold px-1.5 py-1.5 cursor-pointer" title="Cuaca">
-          <option value="cerah">☀️ Cerah</option>
-          <option value="berawan">☁️ Awan</option>
-          <option value="hujan">🌧️ Hujan</option>
-          <option value="kabut">🌫️ Kabut</option>
-        </select>
-
-        <button id="btnMusicHud" class="glass btn-ui px-2 py-1.5 rounded-xl text-[10px] font-bold text-white shadow-lg flex items-center gap-1 cursor-pointer" title="Musik ON/OFF">
-          <span id="musicHudIcon">🎵</span><span id="musicHudText">ON</span>
-        </button>
-        <button id="btnNextTrackHud" class="glass btn-ui px-1.5 py-1.5 rounded-xl text-[10px] font-bold text-white shadow-lg cursor-pointer" title="Ganti Lagu">⏭</button>
-
-        <button id="btnCamera" class="glass btn-ui px-2 py-1.5 rounded-xl text-[10px] font-bold text-white shadow-lg flex items-center gap-1 cursor-pointer" title="Ganti Kamera (C)">
+      <div class="flex items-center gap-1.5">
+        <button id="btnCamera" class="glass btn-ui px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-lg flex items-center gap-1 cursor-pointer">
           <span>🎥</span><span id="camLabel">Kejar</span>
         </button>
-
-        <button id="btnMute" class="glass btn-ui w-7 h-7 rounded-xl text-xs flex items-center justify-center text-white shadow-lg cursor-pointer" title="Efek Suara">
-          <span id="muteIcon">🔊</span>
-        </button>
+        <div class="glass px-2.5 py-1.5 rounded-xl text-[10px] font-bold text-amber-300 hidden md:flex items-center gap-1">
+          <span>★</span><span id="hudScoreAlt">0</span>
+        </div>
       </div>
     </div>
-
-    <div class="max-w-xl mx-auto mt-1.5 glass rounded-xl px-3 py-1.5 shadow-lg pointer-events-auto">
-      <div class="flex items-center justify-between text-[11px]">
-        <div class="font-bold text-white flex items-center gap-1.5 truncate">
-          <span id="hudCurrSt" class="text-slate-300">Gambir</span>
-          <span class="text-orange-400">&rarr;</span>
-          <span id="hudNextSt" class="text-emerald-400">Jatinegara</span>
-        </div>
-        <div class="flex items-center gap-3 font-mono-tech shrink-0">
-          <span id="hudTrackName" class="text-[10px] text-sky-300 hidden sm:inline">Lo-fi Piano</span>
-          <span id="hudDist" class="text-white font-bold">0 m</span>
-          <span class="text-amber-400 font-bold">★ <span id="hudScore">0</span></span>
-        </div>
-      </div>
-      <div class="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden mt-1">
-        <div id="hudRouteBar" class="h-full bg-gradient-to-r from-[#0f2957] via-[#f26522] to-emerald-400 transition-all duration-150" style="width: 0%;"></div>
-      </div>
+    <!-- Mobile compact route bar -->
+    <div class="sm:hidden mt-1.5 glass rounded-xl px-2.5 py-1 flex items-center justify-between text-[10px] pointer-events-auto">
+      <span class="font-bold text-white truncate"><span id="hudCurrStM">Gambir</span> &rarr; <span id="hudNextStM" class="text-emerald-400">Jatinegara</span></span>
+      <span id="hudDistM" class="font-mono-tech text-orange-300 font-bold">0 m</span>
     </div>
   </header>
 
-  <!-- BOTTOM HUD & KLAKSON BESAR -->
+  <!-- =======================================================================
+       PAUSE MENU MODAL (RESUME, SETTINGS, KEMBALI KE MENU AWAL)
+  ======================================================================== -->
+  <div id="pauseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="glass rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h2 class="text-xl font-extrabold text-white">Menu Permainan</h2>
+          <p class="text-[11px] text-amber-300 font-semibold">Permainan Dijeda (PAUSED)</p>
+        </div>
+        <button id="btnClosePauseX" class="btn-ui w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+
+      <button id="btnResume" class="btn-ui w-full py-3 rounded-xl font-extrabold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg cursor-pointer">
+        ▶ Lanjutkan (Resume)
+      </button>
+
+      <!-- Settings Panel -->
+      <div class="bg-white/5 border border-white/10 rounded-2xl p-3.5 space-y-3">
+        <div class="text-[10px] uppercase tracking-widest font-bold text-orange-400">Pengaturan (Settings)</div>
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div>
+            <label class="block text-[10px] text-slate-300 font-bold mb-1">Kualitas Grafis</label>
+            <select id="pauseQualitySelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+              <option value="low">Rendah</option>
+              <option value="med">Sedang</option>
+              <option value="high">Tinggi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-300 font-bold mb-1">Waktu</label>
+            <select id="pauseTimeSelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+              <option value="pagi">Pagi</option>
+              <option value="senja">Senja</option>
+              <option value="malam">Malam</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-300 font-bold mb-1">Cuaca</label>
+          <select id="pauseWeatherSelect" class="kai-select w-full py-1.5 px-2 text-[11px] font-bold cursor-pointer">
+            <option value="cerah">☀️ Cerah</option>
+            <option value="berawan">☁️ Berawan</option>
+            <option value="hujan">🌧️ Hujan (Rintik 3D)</option>
+            <option value="kabut">🌫️ Berkabut</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <div class="text-xs font-bold text-slate-200 truncate">Musik: <span id="pauseTrackName" class="text-amber-300">Lo-fi Piano</span></div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnPauseMusicToggle" class="btn-ui px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-white cursor-pointer">ON</button>
+            <button id="btnPauseNextTrack" class="btn-ui px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-white cursor-pointer" title="Lagu Berikutnya">⏭️</button>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-300 font-bold mb-1">
+            <span>Volume SFX / Klakson</span><span id="sfxVolLabel">80%</span>
+          </div>
+          <input id="sfxVolSlider" type="range" min="0" max="100" value="80" class="kai-slider w-full" />
+        </div>
+      </div>
+
+      <button id="btnReturnHome" class="btn-ui w-full py-2.5 rounded-xl font-bold text-xs bg-rose-600/85 hover:bg-rose-500 text-white cursor-pointer">
+        ↺ Kembali ke Menu Awal
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       BOTTOM HUD & KONTROL MASINIS + KLAKSON BESAR
+  ======================================================================== -->
   <footer id="hudBottom" class="fixed bottom-0 left-0 right-0 z-30 p-2 sm:p-3 hidden pointer-events-none">
     <div class="max-w-[1400px] mx-auto flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-2 pointer-events-auto">
-      <div class="glass rounded-2xl px-4 py-2 flex items-center gap-3.5 shadow-xl self-start">
-        <div class="text-center min-w-[62px]">
+      <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-3 shadow-xl self-start">
+        <div class="text-center min-w-[58px]">
           <div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Kecepatan</div>
-          <div class="flex items-baseline justify-center gap-1">
-            <span id="hudSpeed" class="font-mono-tech text-3xl font-extrabold text-white leading-none">0</span>
+          <div class="flex items-baseline justify-center gap-0.5">
+            <span id="hudSpeed" class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-white leading-none">0</span>
             <span class="text-[10px] text-slate-400 font-semibold">km/j</span>
           </div>
         </div>
-        <div class="h-9 w-px bg-white/15"></div>
-        <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
+        <div class="h-8 w-px bg-white/15"></div>
+        <div class="grid grid-cols-2 gap-x-2.5 gap-y-0.5 text-[10px] sm:text-[11px]">
           <span class="text-slate-400">Notch:</span><span id="hudNotch" class="font-mono-tech font-bold text-orange-400">0/8</span>
           <span class="text-slate-400">Arah:</span><span id="hudRev" class="font-bold text-sky-400">MAJU</span>
           <span class="text-slate-400">Pintu:</span><span id="hudDoors" class="font-bold text-rose-400">TUTUP</span>
         </div>
       </div>
 
-      <div class="flex items-end gap-2 flex-wrap justify-center sm:justify-end">
-        <div id="driverConsole" class="glass rounded-2xl p-2 flex flex-wrap items-center justify-center gap-1.5 shadow-xl">
-          <div class="flex items-center gap-2 bg-white/5 rounded-xl px-2.5 py-1.5">
+      <div class="flex items-end gap-1.5 flex-wrap justify-center sm:justify-end">
+        <div id="driverConsole" class="glass rounded-2xl p-1.5 sm:p-2 flex flex-wrap items-center justify-center gap-1.5 shadow-xl">
+          <div class="flex items-center gap-1.5 bg-white/5 rounded-xl px-2 py-1.5">
             <span class="text-[10px] font-bold text-slate-300">GAS</span>
-            <input id="throttleSlider" type="range" min="0" max="8" step="1" value="0" class="kai-slider w-20 sm:w-28" />
+            <input id="throttleSlider" type="range" min="0" max="8" step="1" value="0" class="kai-slider w-20 sm:w-24" />
           </div>
-          <button id="btnRev" class="btn-ui px-2.5 py-2 rounded-xl text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white shadow cursor-pointer" title="Reverser (R)">↕ MAJU</button>
-          <button id="btnBrake" class="btn-ui px-3 py-2 rounded-xl text-[11px] font-bold bg-amber-600 hover:bg-amber-500 text-white shadow cursor-pointer" title="Rem Servis (B)">REM</button>
-          <button id="btnEmergency" class="btn-ui px-2.5 py-2 rounded-xl text-[11px] font-bold bg-red-600 hover:bg-red-500 text-white shadow cursor-pointer" title="Rem Darurat">DARURAT</button>
-          <button id="btnDoors" class="btn-ui px-2.5 py-2 rounded-xl text-[11px] font-bold bg-slate-700 hover:bg-slate-600 text-white shadow cursor-pointer" title="Pintu (P)">🚪 PINTU</button>
-          <button id="btnLight" class="btn-ui px-2.5 py-2 rounded-xl text-[11px] font-bold bg-yellow-600/80 hover:bg-yellow-500 text-white shadow cursor-pointer" title="Lampu (L)">💡</button>
+          <button id="btnRev" class="btn-ui px-2.5 py-2 rounded-xl text-[10px] sm:text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer">↕ MAJU</button>
+          <button id="btnBrake" class="btn-ui px-2.5 py-2 rounded-xl text-[10px] sm:text-[11px] font-bold bg-amber-600 hover:bg-amber-500 text-white cursor-pointer">REM</button>
+          <button id="btnEmergency" class="btn-ui px-2.5 py-2 rounded-xl text-[10px] sm:text-[11px] font-bold bg-red-600 hover:bg-red-500 text-white cursor-pointer">DARURAT</button>
+          <button id="btnDoors" class="btn-ui px-2.5 py-2 rounded-xl text-[10px] sm:text-[11px] font-bold bg-slate-700 hover:bg-slate-600 text-white cursor-pointer">🚪 PINTU</button>
+          <button id="btnLight" class="btn-ui px-2 py-2 rounded-xl text-[11px] font-bold bg-yellow-600/80 hover:bg-yellow-500 text-white cursor-pointer">💡</button>
         </div>
 
-        <div id="npcConsole" class="hidden glass rounded-2xl px-4 py-3 shadow-xl text-xs text-slate-200 flex items-center gap-2.5">
+        <div id="npcConsole" class="hidden glass rounded-2xl px-4 py-3 shadow-xl text-xs text-slate-200 flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-          <span id="npcText">AI Auto-Pilot siap mengantar Anda antar stasiun.</span>
+          <span id="npcText">AI Auto-Pilot aktif.</span>
         </div>
 
-        <button id="btnHorn" class="btn-ui px-5 py-3.5 rounded-2xl font-extrabold text-xs sm:text-sm tracking-wide text-white bg-gradient-to-br from-[#0f2957] to-[#1e40af] hover:from-[#173b7a] hover:to-[#2563eb] border-2 border-orange-400/80 shadow-2xl flex items-center gap-2 cursor-pointer shrink-0" title="Klakson Semboyan 35 (H / Spasi)">
-          <span class="text-lg">📯</span>
-          <span>KLAKSON (S.35)</span>
+        <button id="btnHorn" class="btn-ui px-4 sm:px-5 py-3 rounded-2xl font-extrabold text-xs sm:text-sm tracking-wide text-white bg-gradient-to-br from-[#0f2957] to-[#1e40af] border-2 border-orange-400/85 shadow-2xl flex items-center gap-1.5 cursor-pointer shrink-0">
+          <span class="text-base">📯</span><span>KLAKSON (S.35)</span>
         </button>
       </div>
     </div>
   </footer>
-
-  <!-- Modal Selesai Rute -->
-  <div id="finishModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
-    <div class="glass rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl">
-      <div class="text-5xl mb-3">🏁</div>
-      <h2 class="text-2xl font-extrabold text-white">Tiba di Surabaya Gubeng!</h2>
-      <p class="text-xs text-slate-300 mt-1 mb-5">Seluruh 7 stasiun berhasil dilewati.</p>
-      <div class="bg-white/5 rounded-2xl p-4 mb-6">
-        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Total Skor</div>
-        <div id="finalScore" class="font-mono-tech text-4xl font-extrabold text-amber-400 mt-1">0</div>
-      </div>
-      <button id="btnRestart" class="btn-ui w-full py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Ulangi Perjalanan</button>
-    </div>
-  </div>
 
   <script>
     /* =========================================================================
@@ -323,365 +483,216 @@
     }
 
     /* =========================================================================
-       1. KONFIGURASI KERETA, KAMERA & KUALITAS
+       1. SPESIFIKASI KERETA & KAMERA
     ========================================================================= */
     const TRAIN_SPECS = {
-      cc206: { name: "CC 206 13 73", maxSpeed: 120, accel: 0.48, brake: 6.0, emerg: 12.0, smoke: "diesel" },
-      cc203: { name: "CC 203 02 03", maxSpeed: 120, accel: 0.50, brake: 6.2, emerg: 12.2, smoke: "diesel" },
-      cc201: { name: "CC 201 89 16", maxSpeed: 110, accel: 0.44, brake: 5.6, emerg: 11.2, smoke: "diesel" },
-      krl:   { name: "KRL JR 205 (12SF)", maxSpeed: 100, accel: 0.74, brake: 8.2, emerg: 14.5, smoke: "none" },
-      steam: { name: "Uap Heritage", maxSpeed: 84, accel: 0.34, brake: 4.5, emerg: 8.8, smoke: "steam" }
+      cc206: { name: "CC 206 13 73", maxSpeed: 120, accel: 0.45, brake: 5.8, emerg: 11.5 },
+      cc203: { name: "CC 203 02 03", maxSpeed: 120, accel: 0.48, brake: 6.0, emerg: 12.0 },
+      cc201: { name: "CC 201 89 16", maxSpeed: 105, accel: 0.42, brake: 5.5, emerg: 11.0 },
+      krl:   { name: "KRL JR 205 (12SF)", maxSpeed: 100, accel: 0.72, brake: 8.2, emerg: 14.5 },
+      steam: { name: "Uap Heritage", maxSpeed: 82, accel: 0.30, brake: 4.2, emerg: 8.2 }
     };
-    const QUALITY_CFG = {
-      rendah: { pixelRatio: 0.75, far: 260, fogDensity: 0.0046, cullDist: 140 },
-      sedang: { pixelRatio: 1.0,  far: 320, fogDensity: 0.0034, cullDist: 190 },
-      tinggi: { pixelRatio: 1.25, far: 420, fogDensity: 0.0024, cullDist: 250 }
-    };
-    const CAM_MODES = ["follow", "cab", "passenger", "drone"];
-    const CAM_LABELS = { follow: "Kejar", cab: "Masinis", passenger: "Penumpang", drone: "Drone" };
+    const CAM_MODES = ["follow", "cab", "side", "passenger"];
+    const CAM_LABELS = { follow: "Kejar", cab: "Masinis", side: "Sinematik", passenger: "Penumpang" };
+    const TRACK_NAMES = { lofi: "Lo-fi Piano", nusantara: "Nusantara Akustik", synthwave: "Synthwave Malam", klasik: "Klasik Stasiun" };
+    const GENRES = ["lofi", "nusantara", "synthwave", "klasik"];
 
     /* =========================================================================
-       2. WEB AUDIO API: PLAYLIST 4 LAGU OTOMATIS + MESIN + REM + HUJAN + LONCENG
+       2. WEB AUDIO API (AUTO-ROTATING PLAYLIST + MESIN + REM + HUJAN + LONCENG)
     ========================================================================= */
-    const MUSIC_GENRES = [
-      { id: "lofi", name: "Lo-fi Piano" },
-      { id: "nusantara", name: "Nusantara" },
-      { id: "synthwave", name: "Synthwave" },
-      { id: "klasik", name: "Klasik" }
-    ];
-
     class AudioSys {
       constructor() {
-        this.ctx = null;
-        this.muted = false;
-        this.musicOn = false;
-        this.genreIdx = 0;
-        this.musicStep = 0;
-        this.musicAcc = 0;
-        this.trackTimer = 0;
-        this.clackAcc = 0;
-        this.bellAcc = 0;
-        this.engineOsc = null; this.engineGain = null;
-        this.squealOsc = null; this.squealGain = null;
-        this.rainGain = null;
+        this.ctx = null; this.musicOn = false; this.genreIdx = 0; this.sfxVol = 0.8;
+        this.step = 0; this.beatAcc = 0; this.trackTimer = 0; this.clackAcc = 0; this.bellAcc = 0;
+        this.engOsc = null; this.engGain = null; this.rainGain = null; this.sqGain = null;
       }
       init() {
-        if (this.ctx) {
-          if (this.ctx.state === "suspended") this.ctx.resume();
-          return;
-        }
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
+        if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         this.ctx = new AC();
+        this.engOsc = this.ctx.createOscillator(); this.engGain = this.ctx.createGain();
+        const flt = this.ctx.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.value = 300;
+        this.engOsc.type = "sawtooth"; this.engOsc.frequency.value = 52; this.engGain.gain.value = 0;
+        this.engOsc.connect(flt).connect(this.engGain).connect(this.ctx.destination); this.engOsc.start();
 
-        this.engineOsc = this.ctx.createOscillator();
-        this.engineGain = this.ctx.createGain();
-        const engFlt = this.ctx.createBiquadFilter();
-        engFlt.type = "lowpass"; engFlt.frequency.value = 300;
-        this.engineOsc.type = "sawtooth"; this.engineOsc.frequency.value = 50;
-        this.engineGain.gain.value = 0;
-        this.engineOsc.connect(engFlt).connect(this.engineGain).connect(this.ctx.destination);
-        this.engineOsc.start();
+        const sqOsc = this.ctx.createOscillator(); this.sqGain = this.ctx.createGain();
+        sqOsc.type = "sine"; sqOsc.frequency.value = 2150; this.sqGain.gain.value = 0;
+        sqOsc.connect(this.sqGain).connect(this.ctx.destination); sqOsc.start();
 
-        this.squealOsc = this.ctx.createOscillator();
-        this.squealGain = this.ctx.createGain();
-        this.squealOsc.type = "sine"; this.squealOsc.frequency.value = 2100;
-        this.squealGain.gain.value = 0;
-        this.squealOsc.connect(this.squealGain).connect(this.ctx.destination);
-        this.squealOsc.start();
-
-        const bufSize = this.ctx.sampleRate * 2;
-        const rainBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
-        const data = rainBuf.getChannelData(0);
-        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
-        const rainSrc = this.ctx.createBufferSource();
-        rainSrc.buffer = rainBuf; rainSrc.loop = true;
-        const rainFlt = this.ctx.createBiquadFilter();
-        rainFlt.type = "bandpass"; rainFlt.frequency.value = 1150; rainFlt.Q.value = 0.6;
+        const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 1.5, this.ctx.sampleRate);
+        const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const rSrc = this.ctx.createBufferSource(); rSrc.buffer = buf; rSrc.loop = true;
+        const rFlt = this.ctx.createBiquadFilter(); rFlt.type = "bandpass"; rFlt.frequency.value = 1150;
         this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0;
-        rainSrc.connect(rainFlt).connect(this.rainGain).connect(this.ctx.destination);
-        rainSrc.start();
+        rSrc.connect(rFlt).connect(this.rainGain).connect(this.ctx.destination); rSrc.start();
       }
-      toggleMusic() {
-        this.init();
-        this.musicOn = !this.musicOn;
-        updateMusicUI();
-      }
-      nextTrack() {
-        this.init();
-        this.genreIdx = (this.genreIdx + 1) % MUSIC_GENRES.length;
-        this.musicStep = 0;
-        this.trackTimer = 0;
-        updateMusicUI();
-      }
+      get genre() { return GENRES[this.genreIdx]; }
+      toggleMusic() { this.init(); this.musicOn = !this.musicOn; updateMusicUI(); }
+      nextTrack() { this.init(); this.genreIdx = (this.genreIdx + 1) % GENRES.length; this.trackTimer = 0; this.step = 0; updateMusicUI(); }
       stepMusic(speedRatio, dt) {
-        if (!this.musicOn || !this.ctx || this.muted) return;
+        if (!this.musicOn || !this.ctx) return;
         this.trackTimer += dt;
-        if (this.trackTimer >= 38) {
-          this.nextTrack();
-        }
-        const genre = MUSIC_GENRES[this.genreIdx].id;
-        const beatDur = genre === "synthwave"
-          ? Math.max(0.28, 0.44 - speedRatio * 0.14)
-          : (genre === "nusantara" ? Math.max(0.36, 0.56 - speedRatio * 0.16) : Math.max(0.42, 0.66 - speedRatio * 0.18));
-        this.musicAcc += dt;
-        if (this.musicAcc < beatDur) return;
-        this.musicAcc = 0;
-
-        const now = this.ctx.currentTime;
-        const volScale = 0.72 + speedRatio * 0.4;
-        const playTone = (freq, type, dur, vol) => {
-          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-          o.type = type; o.frequency.setValueAtTime(freq, now);
-          g.gain.setValueAtTime(0.0005, now);
-          g.gain.linearRampToValueAtTime(vol * volScale, now + 0.025);
-          g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
-          o.connect(g).connect(this.ctx.destination);
-          o.start(now); o.stop(now + dur + 0.05);
+        if (this.trackTimer > 38) { this.nextTrack(); return; }
+        const g = this.genre;
+        const dur = g === "synthwave" ? 0.34 : (g === "nusantara" ? 0.46 : 0.56);
+        this.beatAcc += dt; if (this.beatAcc < dur) return; this.beatAcc = 0;
+        const now = this.ctx.currentTime, v = 0.014 * (0.7 + speedRatio * 0.4);
+        const tone = (f, type, len, vol) => {
+          const o = this.ctx.createOscillator(), gn = this.ctx.createGain();
+          o.type = type; o.frequency.setValueAtTime(f, now);
+          gn.gain.setValueAtTime(0.0005, now); gn.gain.linearRampToValueAtTime(vol, now + 0.025);
+          gn.gain.exponentialRampToValueAtTime(0.0005, now + len);
+          o.connect(gn).connect(this.ctx.destination); o.start(now); o.stop(now + len + 0.04);
         };
-
-        const step = this.musicStep++;
-        if (genre === "lofi") {
-          const chords = [[261.6,329.6,392,493.9],[220,261.6,329.6,392],[174.6,220,261.6,329.6],[196,246.9,293.7,329.6]];
+        const s = this.step++;
+        if (g === "lofi") {
           const mel = [523.3, 659.3, 587.3, 493.9, 440, 523.3, 392, 440];
-          if (step % 4 === 0) chords[Math.floor(step / 4) % 4].forEach(f => playTone(f, "sine", 2.0, 0.014));
-          playTone(mel[step % mel.length], "triangle", 0.5, 0.015);
-        } else if (genre === "nusantara") {
-          const scale = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3];
-          const pat = [0, 2, 3, 4, 3, 2, 5, 4, 2, 0, 1, 2, 4, 3, 2, 0];
-          playTone(scale[pat[step % pat.length]], "triangle", 0.6, 0.02);
-          if (step % 4 === 0) playTone(130.8, "sine", 1.7, 0.025);
-        } else if (genre === "synthwave") {
-          const bass = [110, 110, 87.3, 87.3, 98, 98, 82.4, 82.4];
-          const arp = [440, 523.3, 659.3, 523.3, 349.2, 440, 523.3, 440];
-          playTone(bass[Math.floor(step / 2) % bass.length], "sawtooth", 0.25, 0.012);
-          playTone(arp[step % arp.length], "triangle", 0.3, 0.014);
+          tone(mel[s % 8], "triangle", 0.55, v);
+          if (s % 4 === 0) tone(261.6, "sine", 1.8, v * 0.8);
+        } else if (g === "nusantara") {
+          const sc = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3];
+          tone(sc[(s * 2) % sc.length], "triangle", 0.6, v * 1.1);
+          if (s % 4 === 0) tone(130.8, "sine", 1.6, v * 1.2);
+        } else if (g === "synthwave") {
+          const bs = [110, 110, 87.3, 98]; tone(bs[Math.floor(s / 2) % 4], "sawtooth", 0.28, v * 0.7);
+          tone([440, 523.3, 659.3, 523.3][s % 4], "triangle", 0.3, v * 0.8);
         } else {
-          const prog = [[261.6,329.6,392],[293.7,349.2,440],[329.6,392,493.9],[261.6,329.6,392]];
-          const ch = prog[Math.floor(step / 4) % prog.length];
-          if (step % 2 === 0) playTone(ch[(step / 2) % 3], "sine", 0.85, 0.018);
-          if (step % 4 === 0) playTone(ch[0] / 2, "triangle", 1.5, 0.016);
+          tone([261.6, 329.6, 392, 493.9][s % 4], "sine", 0.85, v);
         }
       }
-      updateLoops(trainType, speed, braking, emergency, weather, nearCrossing, dt) {
-        if (!this.ctx || !this.engineOsc) return;
-        const absSp = Math.abs(speed);
-        const ratio = Math.min(1, absSp / 120);
-
-        if (this.muted) {
-          this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
-          this.squealGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
-          this.rainGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
-          return;
-        }
-
-        if (trainType === "krl") {
-          this.engineOsc.type = "sine";
-          this.engineOsc.frequency.setTargetAtTime(140 + ratio * 660, this.ctx.currentTime, 0.1);
-          this.engineGain.gain.setTargetAtTime(absSp > 1 ? 0.016 + ratio * 0.022 : 0, this.ctx.currentTime, 0.1);
-        } else if (trainType === "steam") {
-          this.engineOsc.type = "triangle";
-          this.engineOsc.frequency.setTargetAtTime(48 + ratio * 52, this.ctx.currentTime, 0.1);
-          this.engineGain.gain.setTargetAtTime(absSp > 1 ? 0.02 : 0.004, this.ctx.currentTime, 0.1);
-        } else {
-          this.engineOsc.type = "sawtooth";
-          this.engineOsc.frequency.setTargetAtTime(44 + ratio * 60, this.ctx.currentTime, 0.1);
-          this.engineGain.gain.setTargetAtTime(absSp > 1 ? 0.018 + ratio * 0.024 : 0.006, this.ctx.currentTime, 0.1);
-        }
-
-        const squealOn = (braking || emergency) && absSp > 6 && absSp < 95;
-        this.squealGain.gain.setTargetAtTime(squealOn ? (emergency ? 0.022 : 0.012) : 0, this.ctx.currentTime, 0.06);
-        this.rainGain.gain.setTargetAtTime(weather === "hujan" ? 0.04 : 0, this.ctx.currentTime, 0.25);
+      updateLoops(type, speed, braking, emergency, weather, nearCrossing, dt) {
+        if (!this.ctx || !this.engOsc) return;
+        const absSp = Math.abs(speed), r = Math.min(1, absSp / 120), mv = this.sfxVol;
+        if (type === "krl") { this.engOsc.type = "sine"; this.engOsc.frequency.setTargetAtTime(140 + r * 620, this.ctx.currentTime, 0.1); }
+        else { this.engOsc.type = "sawtooth"; this.engOsc.frequency.setTargetAtTime(44 + r * 58, this.ctx.currentTime, 0.1); }
+        this.engGain.gain.setTargetAtTime(absSp > 1 ? (0.015 + r * 0.022) * mv : 0, this.ctx.currentTime, 0.1);
+        this.sqGain.gain.setTargetAtTime((braking || emergency) && absSp > 6 && absSp < 95 ? 0.012 * mv : 0, this.ctx.currentTime, 0.06);
+        this.rainGain.gain.setTargetAtTime(weather === "hujan" ? 0.04 * mv : 0, this.ctx.currentTime, 0.2);
 
         if (absSp > 4) {
           this.clackAcc += dt;
-          const iv = Math.max(0.11, 0.82 - ratio * 0.68);
-          if (this.clackAcc >= iv) {
-            this.clackAcc = 0;
-            const t = this.ctx.currentTime;
+          if (this.clackAcc >= Math.max(0.12, 0.8 - r * 0.64)) {
+            this.clackAcc = 0; const t = this.ctx.currentTime;
             const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-            o.type = "triangle";
-            o.frequency.setValueAtTime(104, t);
-            o.frequency.exponentialRampToValueAtTime(40, t + 0.055);
-            g.gain.setValueAtTime(0.03 + ratio * 0.016, t);
-            g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-            o.connect(g).connect(this.ctx.destination);
-            o.start(t); o.stop(t + 0.065);
+            o.type = "triangle"; o.frequency.setValueAtTime(102, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.05);
+            g.gain.setValueAtTime(0.03 * mv, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+            o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.065);
           }
         }
-
         if (nearCrossing) {
           this.bellAcc += dt;
           if (this.bellAcc >= 0.42) {
-            this.bellAcc = 0;
-            const t = this.ctx.currentTime;
+            this.bellAcc = 0; const t = this.ctx.currentTime;
             const o = this.ctx.createOscillator(), g = this.ctx.createGain();
             o.type = "square"; o.frequency.setValueAtTime(980, t);
-            g.gain.setValueAtTime(0.001, t);
-            g.gain.linearRampToValueAtTime(0.022, t + 0.015);
-            g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-            o.connect(g).connect(this.ctx.destination);
-            o.start(t); o.stop(t + 0.18);
+            g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.02 * mv, t + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+            o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.17);
           }
         }
       }
       horn(type) {
-        this.init();
-        if (this.muted || !this.ctx) return;
-        const btn = document.getElementById("btnHorn");
-        btn.classList.add("horn-active");
-        setTimeout(() => btn.classList.remove("horn-active"), 1050);
+        this.init(); if (!this.ctx) return;
+        const btn = document.getElementById("btnHorn"); btn.classList.add("horn-active");
+        setTimeout(() => btn.classList.remove("horn-active"), 1000);
+        const t = this.ctx.currentTime, mv = this.sfxVol;
+        const freqs = type === "steam" ? [510, 665, 760] : (type === "krl" ? [440, 554.37] : [261.63, 329.63]);
+        freqs.forEach(f => {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type === "krl" ? "sine" : (type === "steam" ? "triangle" : "sawtooth");
+          o.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.08 * mv, t + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+          o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 1.15);
+        });
+      }
+      startHorn(type) {
+        this.init(); if (!this.ctx || this.hornNodes) return;
+        const btn = document.getElementById("btnHorn"); btn.classList.add("horn-active");
+        const t = this.ctx.currentTime, mv = this.sfxVol;
+        const freqs = type === "steam" ? [510, 665, 760] : (type === "krl" ? [440, 554.37] : [261.63, 329.63]);
+        this.hornNodes = freqs.map(f => {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type === "krl" ? "sine" : (type === "steam" ? "triangle" : "sawtooth");
+          o.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.exponentialRampToValueAtTime(Math.max(0.002, 0.085 * mv), t + 0.04);
+          o.connect(g).connect(this.ctx.destination);
+          o.start(t);
+          return { o, g };
+        });
+      }
+      stopHorn() {
+        const btn = document.getElementById("btnHorn"); btn.classList.remove("horn-active");
+        if (!this.ctx || !this.hornNodes) return;
         const t = this.ctx.currentTime;
-        if (type === "steam") {
-          [510, 665, 760].forEach(f => {
-            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-            o.type = "triangle"; o.frequency.setValueAtTime(f, t);
-            g.gain.setValueAtTime(0.001, t);
-            g.gain.exponentialRampToValueAtTime(0.07, t + 0.08);
-            g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
-            o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 1.25);
-          });
-        } else if (type === "krl") {
-          [440, 554.37].forEach(f => {
-            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-            o.type = "sine"; o.frequency.setValueAtTime(f, t);
-            g.gain.setValueAtTime(0.001, t);
-            g.gain.exponentialRampToValueAtTime(0.1, t + 0.03);
-            g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
-            o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.7);
-          });
-        } else {
-          [261.63, 329.63].forEach(f => {
-            const o = this.ctx.createOscillator(), g = this.ctx.createGain(), flt = this.ctx.createBiquadFilter();
-            o.type = "sawtooth"; o.frequency.setValueAtTime(f, t);
-            flt.type = "lowpass"; flt.frequency.value = 1050;
-            g.gain.setValueAtTime(0.001, t);
-            g.gain.exponentialRampToValueAtTime(0.07, t + 0.06);
-            g.gain.setValueAtTime(0.07, t + 0.8);
-            g.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
-            o.connect(flt).connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 1.35);
-          });
-        }
+        this.hornNodes.forEach(({ o, g }) => {
+          try {
+            g.gain.cancelScheduledValues(t);
+            g.gain.setTargetAtTime(0.0001, t, 0.03);
+            o.stop(t + 0.12);
+          } catch (e) {}
+        });
+        this.hornNodes = null;
       }
       chime() {
-        if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime;
+        if (!this.ctx) return; const t = this.ctx.currentTime, mv = this.sfxVol;
         [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
           const o = this.ctx.createOscillator(), g = this.ctx.createGain();
           o.type = "sine"; o.frequency.value = f;
-          g.gain.setValueAtTime(0.001, t + i * 0.14);
-          g.gain.exponentialRampToValueAtTime(0.05, t + i * 0.14 + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.14 + 0.4);
-          o.connect(g).connect(this.ctx.destination); o.start(t + i * 0.14); o.stop(t + i * 0.14 + 0.45);
+          g.gain.setValueAtTime(0.001, t + i * 0.12); g.gain.exponentialRampToValueAtTime(0.05 * mv, t + i * 0.12 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.12 + 0.4);
+          o.connect(g).connect(this.ctx.destination); o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.42);
         });
-      }
-      brakeHiss() {
-        if (this.muted || !this.ctx) return;
-        const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.25, this.ctx.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        const src = this.ctx.createBufferSource(); src.buffer = buf;
-        const flt = this.ctx.createBiquadFilter(); flt.type = "highpass"; flt.frequency.value = 1800;
-        const g = this.ctx.createGain();
-        const t = this.ctx.currentTime;
-        g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
-        src.connect(flt).connect(g).connect(this.ctx.destination); src.start(t);
       }
     }
     const audio = new AudioSys();
-
     function updateMusicUI() {
-      const name = MUSIC_GENRES[audio.genreIdx].name;
-      document.getElementById("musicMenuText").textContent = audio.musicOn ? `Musik: ${name}` : "Musik: OFF";
-      document.getElementById("musicHudText").textContent = audio.musicOn ? "ON" : "OFF";
-      document.getElementById("musicMenuIcon").textContent = audio.musicOn ? "🎶" : "🎵";
-      document.getElementById("musicHudIcon").textContent = audio.musicOn ? "🎶" : "🎵";
-      document.getElementById("hudTrackName").textContent = name;
+      const txt = audio.musicOn ? "ON" : "OFF";
+      document.getElementById("musicMenuText").textContent = `Musik: ${txt}`;
+      document.getElementById("btnPauseMusicToggle").textContent = txt;
+      document.getElementById("pauseTrackName").textContent = TRACK_NAMES[audio.genre];
     }
 
     /* =========================================================================
-       3. COMPACT PROCEDURAL CANVAS TEXTURES (128x128 / 256x256 / 512x256)
+       3. CANVASTEXTURE PROSEDURAL (RINGAN & TAJAM)
     ========================================================================= */
-    function makeKaiLogoTex(unitText, bgHex = "#f1f5f9", stripeHex = null) {
-      const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+    function makeKaiTex(unitText, bg = "#f1f5f9", accentBar = null) {
+      const c = document.createElement("canvas"); c.width = 256; c.height = 128;
       const ctx = c.getContext("2d");
-      ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 512, 256);
-      if (stripeHex) {
-        ctx.fillStyle = stripeHex; ctx.fillRect(0, 180, 512, 46);
-      }
-      ctx.save(); ctx.translate(256, 108);
-      ctx.font = "900 italic 130px Inter, Arial, sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillStyle = "#0f2957"; ctx.fillText("K", -102, 0);
-      ctx.fillStyle = "#f26522"; ctx.fillText("A", 0, 0);
-      ctx.fillStyle = "#0f2957"; ctx.fillText("I", 92, 0);
-      ctx.fillStyle = "#0f2957";
-      ctx.beginPath(); ctx.moveTo(-46, 32); ctx.lineTo(50, -38); ctx.lineTo(62, -24); ctx.lineTo(-34, 44);
-      ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 128);
+      if (accentBar) { ctx.fillStyle = accentBar; ctx.fillRect(0, 96, 256, 18); }
+      ctx.font = "900 italic 66px Inter, Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#0f2957"; ctx.fillText("K", 74, 52);
+      ctx.fillStyle = "#f26522"; ctx.fillText("A", 128, 52);
+      ctx.fillStyle = "#0f2957"; ctx.fillText("I", 178, 52);
       if (unitText) {
-        ctx.fillStyle = stripeHex ? "#ffffff" : "#1e293b";
-        ctx.font = "700 28px JetBrains Mono, monospace";
-        ctx.textAlign = "center"; ctx.fillText(unitText, 256, 210);
+        ctx.fillStyle = "#1e293b"; ctx.font = "700 16px JetBrains Mono, monospace";
+        ctx.fillText(unitText, 128, 114);
       }
-      return new THREE.CanvasTexture(c);
-    }
-
-    function makeLocoSideTex(unitText, stripeHex = "#f26522", secondStripe = null) {
-      const c = document.createElement("canvas"); c.width = 512; c.height = 192;
-      const ctx = c.getContext("2d");
-      ctx.fillStyle = "#f1f5f9"; ctx.fillRect(0, 0, 512, 192);
-      ctx.fillStyle = stripeHex; ctx.fillRect(0, 108, 512, 56);
-      if (secondStripe) {
-        ctx.fillStyle = secondStripe; ctx.fillRect(0, 96, 512, 10);
-      }
-      // Louver panels
-      ctx.fillStyle = "#334155";
-      for (let i = 0; i < 4; i++) {
-        const lx = 34 + i * 38;
-        ctx.fillRect(lx, 24, 28, 72);
-        ctx.fillStyle = "#475569";
-        for (let y = 30; y < 92; y += 8) ctx.fillRect(lx + 2, y, 24, 3);
-        ctx.fillStyle = "#334155";
-      }
-      // KAI logo on side
-      ctx.save(); ctx.translate(310, 88);
-      ctx.font = "900 italic 66px Inter, Arial, sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillStyle = "#0f2957"; ctx.fillText("K", -52, 0);
-      ctx.fillStyle = "#f26522"; ctx.fillText("A", 0, 0);
-      ctx.fillStyle = "#0f2957"; ctx.fillText("I", 48, 0);
-      ctx.restore();
-      ctx.fillStyle = "#1e293b"; ctx.font = "700 20px JetBrains Mono, monospace";
-      ctx.textAlign = "right"; ctx.fillText(unitText, 492, 180);
       return new THREE.CanvasTexture(c);
     }
 
     function makeKrlMaskTex() {
-      const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+      const c = document.createElement("canvas"); c.width = 256; c.height = 192;
       const ctx = c.getContext("2d");
-      ctx.fillStyle = "#cbd5e1"; ctx.fillRect(0, 0, 512, 256);
-      // Black glossy recessed mask
-      ctx.fillStyle = "#090d16"; ctx.fillRect(24, 14, 464, 152);
-      // Twin dark windshields
-      ctx.fillStyle = "#111b2b"; ctx.fillRect(42, 28, 198, 124); ctx.fillRect(264, 28, 206, 124);
-      // Orange LED destination
-      ctx.fillStyle = "#050505"; ctx.fillRect(274, 34, 184, 44);
-      ctx.fillStyle = "#fb923c"; ctx.font = "700 19px JetBrains Mono, monospace"; ctx.textAlign = "center";
-      ctx.fillText("JAKARTA KOTA", 366, 62);
-      ctx.textAlign = "left"; ctx.font = "700 20px JetBrains Mono, monospace"; ctx.fillText("12SF", 52, 58);
-      ctx.fillStyle = "#e2e8f0"; ctx.fillRect(52, 72, 48, 22);
-      ctx.fillStyle = "#dc2626"; ctx.font = "800 17px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText("145", 76, 89);
-      // Wipers
-      ctx.strokeStyle = "#475569"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(140, 150); ctx.lineTo(100, 92); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(395, 150); ctx.lineTo(355, 92); ctx.stroke();
-      // Lower red band + 4 round lights
-      ctx.fillStyle = "#dc2626"; ctx.fillRect(0, 184, 512, 48);
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 178, 512, 6);
-      [96, 144, 368, 416].forEach((lx, i) => {
-        ctx.fillStyle = (i === 0 || i === 3) ? "#f59e0b" : "#fef08a";
-        ctx.beginPath(); ctx.arc(lx, 208, 12, 0, Math.PI * 2); ctx.fill();
-      });
+      ctx.fillStyle = "#cbd5e1"; ctx.fillRect(0, 0, 256, 192);
+      ctx.fillStyle = "#090d16"; ctx.fillRect(10, 10, 236, 126);
+      ctx.fillStyle = "#111b2b"; ctx.fillRect(20, 22, 98, 90); ctx.fillRect(132, 22, 104, 90);
+      ctx.fillStyle = "#050505"; ctx.fillRect(138, 28, 92, 28);
+      ctx.fillStyle = "#fb923c"; ctx.font = "700 12px JetBrains Mono, monospace"; ctx.textAlign = "center";
+      ctx.fillText("JAKARTA", 184, 41); ctx.fillText("KOTA", 184, 53);
+      ctx.textAlign = "left"; ctx.font = "700 14px JetBrains Mono, monospace"; ctx.fillText("12SF", 26, 42);
+      ctx.fillStyle = "#f1f5f9"; ctx.fillRect(26, 56, 30, 16);
+      ctx.fillStyle = "#dc2626"; ctx.font = "800 11px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText("145", 41, 68);
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(68, 112); ctx.lineTo(44, 68); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(194, 112); ctx.lineTo(170, 68); ctx.stroke();
+      ctx.fillStyle = "#dc2626"; ctx.fillRect(0, 144, 256, 30);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 140, 256, 4);
+      // 4 front lights
+      ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(46, 159, 6, 0, Math.PI * 2); ctx.arc(210, 159, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fef9c3"; ctx.beginPath(); ctx.arc(64, 159, 6, 0, Math.PI * 2); ctx.arc(192, 159, 6, 0, Math.PI * 2); ctx.fill();
       return new THREE.CanvasTexture(c);
     }
 
@@ -689,10 +700,9 @@
       const c = document.createElement("canvas"); c.width = 256; c.height = 64;
       const ctx = c.getContext("2d");
       ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 64);
-      ctx.fillStyle = accent; ctx.fillRect(0, 52, 256, 12);
-      ctx.fillStyle = "#ffffff"; ctx.font = "800 24px Inter, sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(name.toUpperCase(), 128, 28);
+      ctx.fillStyle = accent; ctx.fillRect(0, 50, 256, 14);
+      ctx.fillStyle = "#ffffff"; ctx.font = "800 24px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(name.toUpperCase(), 128, 26);
       return new THREE.CanvasTexture(c);
     }
 
@@ -701,1021 +711,880 @@
       const ctx = c.getContext("2d");
       ctx.fillStyle = "#27272a"; ctx.fillRect(0, 0, 128, 128);
       ctx.fillStyle = "#f8fafc"; ctx.fillRect(4, 0, 3, 128); ctx.fillRect(121, 0, 3, 128);
-      ctx.fillStyle = "#facc15"; ctx.fillRect(62, 16, 4, 42); ctx.fillRect(62, 80, 4, 42);
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-      return tex;
+      ctx.fillStyle = "#facc15"; for (let y = 0; y < 128; y += 32) ctx.fillRect(62, y + 4, 4, 18);
+      const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; return t;
     }
 
-    function makeWaterTex() {
+    function makeWindowTex(base, lit = false) {
       const c = document.createElement("canvas"); c.width = 128; c.height = 128;
       const ctx = c.getContext("2d");
-      ctx.fillStyle = "#0284c7"; ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = "#38bdf8";
-      for (let i = 0; i < 16; i++) ctx.fillRect(Math.random() * 110, Math.random() * 124, 24, 4);
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(4, 10);
-      return tex;
-    }
-
-    function makeGrassTex() {
-      const c = document.createElement("canvas"); c.width = 128; c.height = 128;
-      const ctx = c.getContext("2d");
-      ctx.fillStyle = "#3f6212"; ctx.fillRect(0, 0, 128, 128);
-      for (let i = 0; i < 200; i++) {
-        ctx.fillStyle = i % 2 === 0 ? "#4d7c0f" : "#365314";
-        ctx.fillRect(Math.random() * 128, Math.random() * 128, 4, 4);
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(40, 120);
-      return tex;
-    }
-
-    function makeBuildingWinTex(baseHex, lit = false) {
-      const c = document.createElement("canvas"); c.width = 128; c.height = 128;
-      const ctx = c.getContext("2d");
-      ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 128, 128);
-      for (let y = 10; y < 120; y += 22) {
-        for (let x = 8; x < 120; x += 22) {
+      ctx.fillStyle = base; ctx.fillRect(0, 0, 128, 128);
+      for (let y = 8; y < 120; y += 20) {
+        for (let x = 8; x < 120; x += 20) {
           ctx.fillStyle = (lit ? Math.random() > 0.35 : Math.random() > 0.8) ? "#fef08a" : "#1e293b";
-          ctx.fillRect(x, y, 12, 14);
+          ctx.fillRect(x, y, 12, 13);
         }
       }
       return new THREE.CanvasTexture(c);
     }
 
     /* =========================================================================
-       4. SETUP THREE.JS ULTRA-RINGAN (NO REAL-TIME SHADOWS, LAMBERT/BASIC ONLY)
+       4. SETUP THREE.JS SUPER RINGAN (TANPA SHADOW MAP, LAMBERT & BASIC ONLY)
     ========================================================================= */
     const container = document.getElementById("viewport3d");
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
-    scene.fog = new THREE.FogExp2(0xcbe4f9, QUALITY_CFG.sedang.fogDensity);
+    scene.fog = new THREE.FogExp2(0xcbe4f9, 0.0014);
 
-    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.4, QUALITY_CFG.sedang.far);
+    // near=0.8 prevents z-fighting on rails
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.8, 720);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY_CFG.sedang.pixelRatio));
     renderer.shadowMap.enabled = false;
-    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
     container.appendChild(renderer.domElement);
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.72); scene.add(ambientLight);
-    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x3f6212, 0.75); scene.add(hemiLight);
-    const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
-    sunLight.position.set(50, 80, 40); scene.add(sunLight);
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x3f6212, 0.65); scene.add(hemiLight);
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85); dirLight.position.set(80, 120, 60); scene.add(dirLight);
 
-    // Lightweight Ground Plane
+    // Ground plane at Y = 0
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(1600, 5600),
-      new THREE.MeshLambertMaterial({ map: makeGrassTex() })
+      new THREE.PlaneGeometry(2400, 2400),
+      new THREE.MeshLambertMaterial({ color: 0x3f6212 })
     );
-    ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.18, -2200);
-    scene.add(ground);
+    ground.rotation.x = -Math.PI / 2; ground.position.y = 0; scene.add(ground);
 
-    // Contact shadow material (replaces expensive real-time shadows)
-    const contactShadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false });
-
-    // Clouds (few lightweight low-poly clusters)
-    const clouds = [];
-    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
-    for (let i = 0; i < 16; i++) {
-      const puff = new THREE.Mesh(new THREE.BoxGeometry(36 + Math.random() * 24, 6, 18 + Math.random() * 14), cloudMat);
-      puff.position.set((Math.random() - 0.5) * 480, 85 + Math.random() * 35, -Math.random() * 4200 + 200);
-      scene.add(puff); clouds.push(puff);
-    }
-
-    // 3D Rain streaks (LineSegments)
-    const rainCount = 420;
+    // Hujan garis 3D ringan
+    const rainCount = 480;
     const rainGeo = new THREE.BufferGeometry();
-    const rainPos = new Float32Array(rainCount * 6);
+    const rainArr = new Float32Array(rainCount * 6);
     for (let i = 0; i < rainCount; i++) {
-      const rx = (Math.random() - 0.5) * 110;
-      const ry = Math.random() * 52;
-      const rz = (Math.random() - 0.5) * 110;
-      rainPos[i * 6] = rx; rainPos[i * 6 + 1] = ry; rainPos[i * 6 + 2] = rz;
-      rainPos[i * 6 + 3] = rx - 0.3; rainPos[i * 6 + 4] = ry - 2.4; rainPos[i * 6 + 5] = rz;
+      const rx = (Math.random() - 0.5) * 90, ry = Math.random() * 44, rz = (Math.random() - 0.5) * 90;
+      rainArr[i * 6] = rx; rainArr[i * 6 + 1] = ry; rainArr[i * 6 + 2] = rz;
+      rainArr[i * 6 + 3] = rx - 0.5; rainArr[i * 6 + 4] = ry - 2.6; rainArr[i * 6 + 5] = rz;
     }
-    rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
-    const rainSystem = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.6 }));
-    rainSystem.visible = false; scene.add(rainSystem);
+    rainGeo.setAttribute("position", new THREE.BufferAttribute(rainArr, 3));
+    const rainLines = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 }));
+    rainLines.visible = false; scene.add(rainLines);
 
     /* =========================================================================
-       5. TRACK CURVE + PRE-SAMPLED LOOKUP TABLE (LUT) - ZERO getPointAt IN LOOP
+       5. KURVA REL TERTUTUP (CLOSED LOOP) + PRE-SAMPLED LUT (ZERO GC PER FRAME)
     ========================================================================= */
-    const curvePts = [
-      new THREE.Vector3(0, 0, 180), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -140),
-      new THREE.Vector3(48, 0, -400), new THREE.Vector3(80, 0, -650), new THREE.Vector3(80, 0, -780),
-      new THREE.Vector3(10, 0, -1080), new THREE.Vector3(-48, 0, -1350), new THREE.Vector3(-48, 0, -1480),
-      new THREE.Vector3(30, 0, -1780), new THREE.Vector3(62, 0, -2050), new THREE.Vector3(62, 0, -2180),
-      new THREE.Vector3(-36, 0, -2520), new THREE.Vector3(-68, 0, -2780), new THREE.Vector3(-68, 0, -2920),
-      new THREE.Vector3(34, 0, -3240), new THREE.Vector3(54, 0, -3500), new THREE.Vector3(54, 0, -3640),
-      new THREE.Vector3(-10, 0, -3960), new THREE.Vector3(-22, 0, -4220), new THREE.Vector3(-22, 0, -4420)
+    const loopPts = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, -240),
+      new THREE.Vector3(110, 0, -480),
+      new THREE.Vector3(240, 0, -640),
+      new THREE.Vector3(460, 0, -620),
+      new THREE.Vector3(640, 0, -420),
+      new THREE.Vector3(660, 0, -140),
+      new THREE.Vector3(560, 0, 140),
+      new THREE.Vector3(380, 0, 320),
+      new THREE.Vector3(160, 0, 340),
+      new THREE.Vector3(10, 0, 220)
     ];
-    const trackCurve = new THREE.CatmullRomCurve3(curvePts, false, "catmullrom", 0.35);
+    const trackCurve = new THREE.CatmullRomCurve3(loopPts, true, "catmullrom", 0.4);
     const totalLength = trackCurve.getLength();
-
-    // Build flat Float32Array LUT once at startup
-    const LUT_N = 1000;
-    const lutX = new Float32Array(LUT_N);
-    const lutZ = new Float32Array(LUT_N);
-    const lutTX = new Float32Array(LUT_N);
-    const lutTZ = new Float32Array(LUT_N);
-    const lutRX = new Float32Array(LUT_N);
-    const lutRZ = new Float32Array(LUT_N);
-    const lutYaw = new Float32Array(LUT_N);
-    const _tmpUp = new THREE.Vector3(0, 1, 0);
-    const _tmpR = new THREE.Vector3();
+    const LUT_N = 1024;
+    const LUT_POS = new Float32Array(LUT_N * 3);
+    const LUT_TAN = new Float32Array(LUT_N * 3);
+    const LUT_RIGHT = new Float32Array(LUT_N * 3);
+    const LUT_YAW = new Float32Array(LUT_N);
+    const _up = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < LUT_N; i++) {
-      const u = Math.max(0.0001, Math.min(0.9999, i / (LUT_N - 1)));
+      const u = i / LUT_N;
       const p = trackCurve.getPointAt(u);
       const t = trackCurve.getTangentAt(u).normalize();
-      _tmpR.crossVectors(t, _tmpUp).normalize();
-      lutX[i] = p.x; lutZ[i] = p.z;
-      lutTX[i] = t.x; lutTZ[i] = t.z;
-      lutRX[i] = _tmpR.x; lutRZ[i] = _tmpR.z;
-      lutYaw[i] = Math.atan2(t.x, t.z);
+      const r = new THREE.Vector3().crossVectors(t, _up).normalize();
+      LUT_POS[i * 3] = p.x; LUT_POS[i * 3 + 1] = p.y; LUT_POS[i * 3 + 2] = p.z;
+      LUT_TAN[i * 3] = t.x; LUT_TAN[i * 3 + 1] = t.y; LUT_TAN[i * 3 + 2] = t.z;
+      LUT_RIGHT[i * 3] = r.x; LUT_RIGHT[i * 3 + 1] = r.y; LUT_RIGHT[i * 3 + 2] = r.z;
+      LUT_YAW[i] = Math.atan2(t.x, t.z);
     }
-
-    // Fast O(1) LUT sampler into a pre-allocated object
-    const _sampleOut = { x: 0, z: 0, tx: 0, tz: 0, rx: 0, rz: 0, yaw: 0 };
-    function sampleTrack(s, lat = 0, out = _sampleOut) {
-      let f = (s / totalLength) * (LUT_N - 1);
-      if (f < 0) f = 0; if (f > LUT_N - 1.001) f = LUT_N - 1.001;
-      const i0 = f | 0, t = f - i0, i1 = i0 + 1;
-      const tx = lutTX[i0] + (lutTX[i1] - lutTX[i0]) * t;
-      const tz = lutTZ[i0] + (lutTZ[i1] - lutTZ[i0]) * t;
-      const rx = lutRX[i0] + (lutRX[i1] - lutRX[i0]) * t;
-      const rz = lutRZ[i0] + (lutRZ[i1] - lutRZ[i0]) * t;
-      out.x = lutX[i0] + (lutX[i1] - lutX[i0]) * t + rx * lat;
-      out.z = lutZ[i0] + (lutZ[i1] - lutZ[i0]) * t + rz * lat;
-      out.tx = tx; out.tz = tz; out.rx = rx; out.rz = rz;
-      out.yaw = Math.atan2(tx, tz);
+    function wrapS(s) { let r = s % totalLength; return r < 0 ? r + totalLength : r; }
+    function sampleLUT(s, lat = 0, out) {
+      const w = wrapS(s);
+      const f = (w / totalLength) * LUT_N;
+      const i0 = Math.floor(f) % LUT_N, i1 = (i0 + 1) % LUT_N, a = f - Math.floor(f);
+      const px = LUT_POS[i0 * 3] + (LUT_POS[i1 * 3] - LUT_POS[i0 * 3]) * a;
+      const pz = LUT_POS[i0 * 3 + 2] + (LUT_POS[i1 * 3 + 2] - LUT_POS[i0 * 3 + 2]) * a;
+      const rx = LUT_RIGHT[i0 * 3], rz = LUT_RIGHT[i0 * 3 + 2];
+      out.x = px + rx * lat; out.z = pz + rz * lat;
+      out.tx = LUT_TAN[i0 * 3]; out.tz = LUT_TAN[i0 * 3 + 2];
+      out.rx = rx; out.rz = rz; out.yaw = LUT_YAW[i0];
       return out;
     }
+    const _tmp = { x: 0, z: 0, tx: 0, tz: 0, rx: 0, rz: 0, yaw: 0 };
 
     const STATIONS = [
-      { name: "Gambir", style: "gambir", s: 185 },
-      { name: "Jatinegara", style: "jatinegara", s: 860 },
-      { name: "Bekasi", style: "bekasi", s: 1580 },
-      { name: "Cikarang", style: "cikarang", s: 2300 },
-      { name: "Bandung", style: "bandung", s: 3050 },
-      { name: "Yogyakarta", style: "yogyakarta", s: 3780 },
-      { name: "Surabaya Gubeng", style: "surabaya", s: 4520 }
+      { name: "Gambir", style: "gambir", s: 80 },
+      { name: "Jatinegara", style: "jatinegara", s: totalLength * 0.14 },
+      { name: "Bekasi", style: "bekasi", s: totalLength * 0.28 },
+      { name: "Cikarang", style: "cikarang", s: totalLength * 0.42 },
+      { name: "Bandung", style: "bandung", s: totalLength * 0.56 },
+      { name: "Yogyakarta", style: "yogyakarta", s: totalLength * 0.71 },
+      { name: "Surabaya Gubeng", style: "surabaya", s: totalLength * 0.85 }
     ];
-    const TUNNEL_SS = [1080, 2860];
-    const RIVER_SS = [1420, 3540];
-    const CROSSING_SS = [520, 1220, 1940, 2680, 3420, 4150];
-
-    // Shared Lightweight Materials (ALL MeshLambertMaterial / MeshBasicMaterial)
-    const matDarkSteel = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-    const matSilver = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
-    const matBallast = new THREE.MeshLambertMaterial({ color: 0x57534e });
-    const matWood = new THREE.MeshLambertMaterial({ color: 0x451a03 });
-    const matWhite = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
-    const matOrange = new THREE.MeshLambertMaterial({ color: 0xf26522 });
-    const matBlue = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
-    const matRed = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
-    const matDarkBlue = new THREE.MeshLambertMaterial({ color: 0x0f2957 });
-    const matTeal = new THREE.MeshLambertMaterial({ color: 0x2d7a73 });
-    const matCerulean = new THREE.MeshLambertMaterial({ color: 0x0d73a3 });
-    const matBlack = new THREE.MeshLambertMaterial({ color: 0x0f172a });
-    const matGlass = new THREE.MeshLambertMaterial({ color: 0x0b1120, transparent: true, opacity: 0.72 });
-    const matBrass = new THREE.MeshLambertMaterial({ color: 0xd97706 });
-    const matYellow = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-    const matHeadlight = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const matMaroon = new THREE.MeshLambertMaterial({ color: 0x7f1d1d });
 
     /* =========================================================================
-       6. INSTANCED WORLD (TRACK, ROAD, SIDEWALK, LAA, UTILITY POLES, TREES, CITY)
+       6. MATERIAL RINGAN (LAMBERT & BASIC) & REL BEBAS Z-FIGHTING
     ========================================================================= */
+    const mDark = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const mSilver = new THREE.MeshLambertMaterial({ color: 0xd1d5db });
+    const mWhite = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+    const mOrange = new THREE.MeshLambertMaterial({ color: 0xf26522 });
+    const mBlue = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
+    const mDarkBlue = new THREE.MeshLambertMaterial({ color: 0x0f2957 });
+    const mRed = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+    const mTeal = new THREE.MeshLambertMaterial({ color: 0x0e7490 });
+    const mBlack = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const mGlass = new THREE.MeshLambertMaterial({ color: 0x0b1120 });
+    const mBrass = new THREE.MeshLambertMaterial({ color: 0xd97706 });
+    const mYellow = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    const mBallast = new THREE.MeshLambertMaterial({ color: 0x57534e, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const mWood = new THREE.MeshLambertMaterial({ color: 0x451a03 });
+
+    // Layering vertikal: Terrain Y=0 -> Ballast Y=0.07 -> Bantalan Y=0.17 -> Rel Baja Y=0.27
+    const SEG = 620, stepS = totalLength / SEG;
+    const ballastInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.8, 0.14, stepS + 0.5), mBallast, SEG * 2);
+    const sleeperInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, 0.08, 0.34), mWood, SEG * 2);
+    const railInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.12, stepS + 0.4), mSilver, SEG * 4);
+    const roadInst = new THREE.InstancedMesh(new THREE.BoxGeometry(9.6, 0.12, stepS + 0.6), new THREE.MeshLambertMaterial({ map: makeRoadTex() }), SEG);
     const dummy = new THREE.Object3D();
-    const SEG_COUNT = 520;
-    const stepS = totalLength / SEG_COUNT;
 
-    const ballastInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.8, 0.24, stepS + 0.7), matBallast, SEG_COUNT * 2);
-    const railInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, stepS + 0.6), matSilver, SEG_COUNT * 4);
-    const roadInst = new THREE.InstancedMesh(new THREE.BoxGeometry(9.6, 0.14, stepS + 0.9), new THREE.MeshLambertMaterial({ map: makeRoadTex() }), SEG_COUNT);
-    const sidewalkInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 0.24, stepS + 0.9), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }), SEG_COUNT);
-
-    let bIdx = 0, rIdx = 0;
-    for (let i = 0; i < SEG_COUNT; i++) {
+    let bI = 0, rI = 0;
+    for (let i = 0; i < SEG; i++) {
       const s = i * stepS;
       [0, 5.2].forEach(lat => {
-        const sp = sampleTrack(s, lat);
-        dummy.position.set(sp.x, -0.02, sp.z); dummy.rotation.set(0, sp.yaw, 0); dummy.updateMatrix();
-        ballastInst.setMatrixAt(bIdx++, dummy.matrix);
+        const sp = sampleLUT(s, lat, _tmp);
+        dummy.position.set(sp.x, 0.07, sp.z); dummy.rotation.set(0, sp.yaw, 0); dummy.updateMatrix();
+        ballastInst.setMatrixAt(bI, dummy.matrix);
+        dummy.position.set(sp.x, 0.17, sp.z); dummy.updateMatrix();
+        sleeperInst.setMatrixAt(bI, dummy.matrix); bI++;
         [-0.75, 0.75].forEach(rx => {
-          const rp = sampleTrack(s, lat + rx);
-          dummy.position.set(rp.x, 0.15, rp.z); dummy.rotation.set(0, rp.yaw, 0); dummy.updateMatrix();
-          railInst.setMatrixAt(rIdx++, dummy.matrix);
+          const rp = sampleLUT(s, lat + rx, _tmp);
+          dummy.position.set(rp.x, 0.27, rp.z); dummy.rotation.set(0, rp.yaw, 0); dummy.updateMatrix();
+          railInst.setMatrixAt(rI++, dummy.matrix);
         });
       });
-      const rdp = sampleTrack(s, 14.8);
-      dummy.position.set(rdp.x, -0.08, rdp.z); dummy.rotation.set(0, rdp.yaw, 0); dummy.updateMatrix();
+      const rdp = sampleLUT(s, 15.2, _tmp);
+      dummy.position.set(rdp.x, 0.06, rdp.z); dummy.rotation.set(0, rdp.yaw, 0); dummy.updateMatrix();
       roadInst.setMatrixAt(i, dummy.matrix);
-      const swp = sampleTrack(s, 20.6);
-      dummy.position.set(swp.x, 0.02, swp.z); dummy.rotation.set(0, swp.yaw, 0); dummy.updateMatrix();
-      sidewalkInst.setMatrixAt(i, dummy.matrix);
     }
-    scene.add(ballastInst, railInst, roadInst, sidewalkInst);
+    scene.add(ballastInst, sleeperInst, railInst, roadInst);
 
-    // Double-track overhead LAA catenary wires (BOTH tracks) + instanced poles
-    const laaPts0 = [], laaPts1 = [];
-    for (let s = 0; s < totalLength; s += 26) {
-      const p0 = sampleTrack(s, 0); laaPts0.push(new THREE.Vector3(p0.x, 5.45, p0.z));
-      const p1 = sampleTrack(s, 5.2); laaPts1.push(new THREE.Vector3(p1.x, 5.45, p1.z));
-    }
-    const wireMat = new THREE.LineBasicMaterial({ color: 0x0f172a });
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(laaPts0), wireMat));
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(laaPts1), wireMat));
-
-    const poleCount = Math.floor((totalLength - 100) / 70);
-    const laaPolesInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 6.2, 0.24), matDarkSteel, poleCount * 2);
-    const laaBeamInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10.6, 0.18, 0.18), matDarkSteel, poleCount);
-    const utilPoleInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 6.5, 0.22), matSilver, poleCount);
-    let lpIdx = 0;
-    for (let i = 0; i < poleCount; i++) {
-      const s = 45 + i * 70;
-      const pL = sampleTrack(s, -2.5);
-      const pR = sampleTrack(s, 7.7);
-      const pC = sampleTrack(s, 2.6);
-      dummy.position.set(pL.x, 3.0, pL.z); dummy.rotation.set(0, pL.yaw, 0); dummy.updateMatrix();
-      laaPolesInst.setMatrixAt(lpIdx++, dummy.matrix);
-      dummy.position.set(pR.x, 3.0, pR.z); dummy.updateMatrix();
-      laaPolesInst.setMatrixAt(lpIdx++, dummy.matrix);
-      dummy.position.set(pC.x, 5.85, pC.z); dummy.updateMatrix();
+    // LAA Tiang & Kabel di kedua sisi rel (InstancedMesh)
+    const laaCount = Math.floor(totalLength / 48);
+    const laaPoleInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 6.2, 0.24), mDark, laaCount * 2);
+    const laaBeamInst = new THREE.InstancedMesh(new THREE.BoxGeometry(9.2, 0.18, 0.18), mDark, laaCount);
+    const pjuInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 6.8, 0.16), mDark, laaCount);
+    let lpI = 0;
+    for (let i = 0; i < laaCount; i++) {
+      const s = i * 48, sp = sampleLUT(s, 2.6, _tmp);
+      [-5.2, 5.2].forEach(off => {
+        const op = sampleLUT(s, 2.6 + off, _tmp);
+        dummy.position.set(op.x, 3.1, op.z); dummy.rotation.set(0, op.yaw, 0); dummy.updateMatrix();
+        laaPoleInst.setMatrixAt(lpI++, dummy.matrix);
+      });
+      dummy.position.set(sp.x, 5.85, sp.z); dummy.rotation.set(0, sp.yaw, 0); dummy.updateMatrix();
       laaBeamInst.setMatrixAt(i, dummy.matrix);
-      const up = sampleTrack(s, 20.6);
-      dummy.position.set(up.x, 3.2, up.z); dummy.rotation.set(0, up.yaw, 0); dummy.updateMatrix();
-      utilPoleInst.setMatrixAt(i, dummy.matrix);
+      const pjp = sampleLUT(s, 20.6, _tmp);
+      dummy.position.set(pjp.x, 3.4, pjp.z); dummy.rotation.set(0, pjp.yaw, 0); dummy.updateMatrix();
+      pjuInst.setMatrixAt(i, dummy.matrix);
     }
-    scene.add(laaPolesInst, laaBeamInst, utilPoleInst);
-
-    // Instanced Trees (trunk + cone foliage)
-    const treeCount = 110;
-    const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.3, 3.4, 6), matWood, treeCount);
-    const leafInst = new THREE.InstancedMesh(new THREE.ConeGeometry(2.3, 4.4, 6), new THREE.MeshLambertMaterial({ color: 0x166534 }), treeCount);
-    let tIdx = 0;
-    for (let s = 30; s < totalLength - 60 && tIdx < treeCount; s += 42) {
-      if (STATIONS.some(st => Math.abs(st.s - s) < 55) || RIVER_SS.some(r => Math.abs(r - s) < 42)) continue;
-      const sp = sampleTrack(s, -11 - (tIdx % 4) * 2.5);
-      dummy.position.set(sp.x, 1.7, sp.z); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
-      trunkInst.setMatrixAt(tIdx, dummy.matrix);
-      dummy.position.set(sp.x, 4.7, sp.z); dummy.updateMatrix();
-      leafInst.setMatrixAt(tIdx, dummy.matrix);
-      tIdx++;
-    }
-    trunkInst.count = tIdx; leafInst.count = tIdx;
-    scene.add(trunkInst, leafInst);
-
-    // Instanced City Towers & Houses
-    const buildingMatDay = new THREE.MeshLambertMaterial({ map: makeBuildingWinTex("#cbd5e1", false) });
-    const buildingMatNight = new THREE.MeshLambertMaterial({ map: makeBuildingWinTex("#1e293b", true) });
-    const towerInst = new THREE.InstancedMesh(new THREE.BoxGeometry(11, 24, 11), buildingMatDay, 48);
-    const houseInst = new THREE.InstancedMesh(new THREE.BoxGeometry(7.2, 4.6, 7.6), new THREE.MeshLambertMaterial({ color: 0xfef3c7 }), 60);
-    const roofInst = new THREE.InstancedMesh(new THREE.ConeGeometry(5.8, 2.6, 4), new THREE.MeshLambertMaterial({ color: 0x9a3412 }), 60);
-    let twIdx = 0, hsIdx = 0;
-    for (let s = 40; s < totalLength - 60; s += 48) {
-      if (STATIONS.some(st => Math.abs(st.s - s) < 52) || RIVER_SS.some(r => Math.abs(r - s) < 48)) continue;
-      if (twIdx < 48) {
-        const spR = sampleTrack(s, 30 + (twIdx % 3) * 4);
-        dummy.position.set(spR.x, 12, spR.z); dummy.rotation.set(0, spR.yaw, 0); dummy.updateMatrix();
-        towerInst.setMatrixAt(twIdx++, dummy.matrix);
-      }
-      if (hsIdx < 60) {
-        const spL = sampleTrack(s, -24 - (hsIdx % 2) * 5);
-        dummy.position.set(spL.x, 2.3, spL.z); dummy.rotation.set(0, spL.yaw, 0); dummy.updateMatrix();
-        houseInst.setMatrixAt(hsIdx, dummy.matrix);
-        dummy.position.set(spL.x, 5.9, spL.z); dummy.rotation.set(0, spL.yaw + Math.PI / 4, 0); dummy.updateMatrix();
-        roofInst.setMatrixAt(hsIdx, dummy.matrix);
-        hsIdx++;
-      }
-    }
-    towerInst.count = twIdx; houseInst.count = hsIdx; roofInst.count = hsIdx;
-    scene.add(towerInst, houseInst, roofInst);
-
-    // 2 Mountain Tunnels with Stone/Concrete Arched Portals
-    const matRock = new THREE.MeshLambertMaterial({ color: 0x475569 });
-    TUNNEL_SS.forEach(ts => {
-      const sp = sampleTrack(ts, 2.6);
-      const tg = new THREE.Group(); tg.position.set(sp.x, 0, sp.z); tg.rotation.y = sp.yaw;
-      const hill = new THREE.Mesh(new THREE.BoxGeometry(28, 18, 56), matRock);
-      hill.position.set(0, 14, 0); tg.add(hill);
-      const wallL = new THREE.Mesh(new THREE.BoxGeometry(4, 9, 56), matRock); wallL.position.set(-8.5, 4.5, 0); tg.add(wallL);
-      const wallR = new THREE.Mesh(new THREE.BoxGeometry(4, 9, 56), matRock); wallR.position.set(8.5, 4.5, 0); tg.add(wallR);
-      const portalF = new THREE.Mesh(new THREE.BoxGeometry(18, 2.2, 1.4), matSilver); portalF.position.set(0, 7.2, 28); tg.add(portalF);
-      const portalB = new THREE.Mesh(new THREE.BoxGeometry(18, 2.2, 1.4), matSilver); portalB.position.set(0, 7.2, -28); tg.add(portalB);
-      scene.add(tg);
+    scene.add(laaPoleInst, laaBeamInst, pjuInst);
+    [0, 5.2].forEach(lat => {
+      const pts = []; for (let i = 0; i <= 140; i++) { const p = sampleLUT((i / 140) * totalLength, lat, _tmp); pts.push(new THREE.Vector3(p.x, 5.42, p.z)); }
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x0f172a })));
     });
 
-    // 2 Rivers with Animated Water + Steel Truss Rail Bridge + Concrete Road Bridge
-    const waterTex = makeWaterTex();
-    const waterMat = new THREE.MeshBasicMaterial({ map: waterTex });
-    RIVER_SS.forEach(rs => {
-      const sp = sampleTrack(rs, 6);
-      const rg = new THREE.Group(); rg.position.set(sp.x, 0, sp.z); rg.rotation.y = sp.yaw;
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(180, 42), waterMat);
-      water.rotation.x = -Math.PI / 2; water.position.y = -0.1; rg.add(water);
-      // Steel truss railway bridge
-      const trussL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.5, 44), matDarkSteel); trussL.position.set(-8.6, 2.5, 0); rg.add(trussL);
-      const trussR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.5, 44), matDarkSteel); trussR.position.set(2.2, 2.5, 0); rg.add(trussR);
-      // Concrete road bridge parapet
-      const rParL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 44), matSilver); rParL.position.set(4.0, 0.8, 0); rg.add(rParL);
-      const rParR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 44), matSilver); rParR.position.set(13.8, 0.8, 0); rg.add(rParR);
-      scene.add(rg);
-    });
-
-    // 7 Distinct Indonesian Stations
+    /* =========================================================================
+       7. STASIUN (7 ARSITEKTUR), TEROWONGAN GUNUNG, JEMBATAN SUNGAI, KOTA PADAT
+    ========================================================================= */
     STATIONS.forEach(st => {
-      const sp = sampleTrack(st.s, 0);
+      const sp = sampleLUT(st.s, 0, _tmp);
       const sg = new THREE.Group(); sg.position.set(sp.x, 0, sp.z); sg.rotation.y = sp.yaw;
-      const plat = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.9, 72), matSilver);
-      plat.position.set(-5.2, 0.45, 0); sg.add(plat);
-      const line = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.92, 72), matYellow);
-      line.position.set(-2.2, 0.46, 0); sg.add(line);
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.9, 68), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+      plat.position.set(-5.0, 0.45, 0); sg.add(plat);
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 68), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      line.position.set(-2.1, 0.46, 0); sg.add(line);
 
-      let signBg = "#0f2957", signAccent = "#f26522";
+      let bg = "#0f2957", ac = "#f26522";
       if (st.style === "gambir") {
-        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 9, 38), matWhite)).position.set(-12, 4.5, 0);
-        sg.add(new THREE.Mesh(new THREE.BoxGeometry(4.5, 15, 4.5), matWhite)).position.set(-12, 7.5, 0);
-        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.4, 70), matDarkBlue)).position.set(-5.2, 4.8, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 9, 38), mWhite)).position.set(-11.5, 4.5, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(4, 14, 4), mWhite)).position.set(-11.5, 7, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.4, 66), mDarkBlue)).position.set(-5.0, 4.8, 0);
       } else if (st.style === "yogyakarta") {
-        signBg = "#14532d"; signAccent = "#eab308";
-        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 6, 36), new THREE.MeshLambertMaterial({ color: 0xfefce8 }))).position.set(-12, 3, 0);
-        const joglo = new THREE.Mesh(new THREE.ConeGeometry(9.5, 4.5, 4), new THREE.MeshLambertMaterial({ color: 0x7c2d12 }));
-        joglo.rotation.y = Math.PI / 4; joglo.position.set(-12, 8, 0); sg.add(joglo);
-        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 70), new THREE.MeshLambertMaterial({ color: 0x14532d }))).position.set(-5.2, 4.8, 0);
+        bg = "#14532d"; ac = "#eab308";
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 5.5, 36), new THREE.MeshLambertMaterial({ color: 0xfefce8 }))).position.set(-11.5, 2.75, 0);
+        const joglo = new THREE.Mesh(new THREE.ConeGeometry(9, 4.5, 4), new THREE.MeshLambertMaterial({ color: 0x7c2d12 }));
+        joglo.rotation.y = Math.PI / 4; joglo.position.set(-11.5, 7.6, 0); sg.add(joglo);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 66), new THREE.MeshLambertMaterial({ color: 0x14532d }))).position.set(-5.0, 4.8, 0);
       } else if (st.style === "bandung") {
-        signBg = "#1e3a8a"; signAccent = "#f59e0b";
-        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 8, 40), new THREE.MeshLambertMaterial({ color: 0xfef3c7 }))).position.set(-12, 4, 0);
-        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 70), matBlue)).position.set(-5.2, 4.8, 0);
+        bg = "#1e3a8a"; ac = "#f59e0b";
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 7.8, 40), new THREE.MeshLambertMaterial({ color: 0xfef3c7 }))).position.set(-11.5, 3.9, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 66), mBlue)).position.set(-5.0, 4.8, 0);
+      } else if (st.style === "bekasi") {
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(18, 2.0, 5.5), new THREE.MeshLambertMaterial({ color: 0x0284c7 }))).position.set(1.5, 7.0, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.35, 66), mDark)).position.set(-5.0, 5.0, 0);
       } else {
-        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 7.5, 38), matSilver)).position.set(-12, 3.75, 0);
-        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 70), matDarkBlue)).position.set(-5.2, 4.8, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(8, 7.0, 38), mSilver)).position.set(-11.5, 3.5, 0);
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.35, 66), mDarkBlue)).position.set(-5.0, 4.9, 0);
       }
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.3, 7.2), new THREE.MeshBasicMaterial({ map: makeStationSignTex(st.name, signAccent, signBg) }));
-      sign.position.set(-2.0, 4.1, 0); sg.add(sign);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.25, 7.0), new THREE.MeshBasicMaterial({ map: makeStationSignTex(st.name, ac, bg) }));
+      sign.position.set(-2.0, 4.0, 0); sg.add(sign);
       scene.add(sg);
     });
 
-    // Dual-sided automatic level crossing gates closing across the ROAD + Pos Jaga PJL booths
-    const crossingGates = [];
-    CROSSING_SS.forEach((cs, idx) => {
-      const sp = sampleTrack(cs, 0);
-      const cg = new THREE.Group(); cg.position.set(sp.x, 0, sp.z); cg.rotation.y = sp.yaw;
-      const crossRoad = new THREE.Mesh(new THREE.BoxGeometry(36, 0.14, 6.2), new THREE.MeshLambertMaterial({ color: 0x334155 }));
-      crossRoad.position.set(4, 0.05, 0); cg.add(crossRoad);
-
-      // Pos Jaga PJL booth
-      const booth = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.0, 2.8), matWhite); booth.position.set(10.2, 1.5, 5.2); cg.add(booth);
-      const bRoof = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.35, 3.3), matRed); bRoof.position.set(10.2, 3.1, 5.2); cg.add(bRoof);
-      const bWin = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 0.15), matGlass); bWin.position.set(10.2, 1.9, 3.8); cg.add(bWin);
-
-      // Dual-sided gates placed outside track corridor, swinging parallel to rail to close ROAD
-      const makeGate = (gx) => {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.4, 0.24), matDarkSteel); post.position.set(gx, 1.7, 3.6); cg.add(post);
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0x450a0a })); lamp.position.set(gx, 3.0, 3.8); cg.add(lamp);
-        const pivot = new THREE.Group(); pivot.position.set(gx, 1.15, 3.6);
-        for (let b = 0; b < 5; b++) {
-          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.2), b % 2 === 0 ? matRed : matWhite);
-          seg.position.z = -0.65 - b * 1.2; pivot.add(seg);
-        }
-        cg.add(pivot);
-        return { pivot, lamp };
-      };
-      const gL = makeGate(-3.6);
-      const gR = makeGate(8.8);
-      scene.add(cg);
-      crossingGates.push({ s: cs, gL, gR });
+    // 2 Terowongan Gunung
+    [totalLength * 0.21, totalLength * 0.64].forEach(ts => {
+      const sp = sampleLUT(ts, 2.6, _tmp);
+      const tg = new THREE.Group(); tg.position.set(sp.x, 0, sp.z); tg.rotation.y = sp.yaw;
+      const hill = new THREE.Mesh(new THREE.BoxGeometry(44, 24, 38), new THREE.MeshLambertMaterial({ color: 0x334155 }));
+      hill.position.set(0, 12, 0); tg.add(hill);
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(11.5, 7.0, 40), mBlack); arch.position.set(0, 3.5, 0); tg.add(arch);
+      scene.add(tg);
     });
 
-    // Lightweight NPC Vehicles & Sidewalk Pedestrians
-    function createVehicle(kind, colorHex) {
-      const g = new THREE.Group();
-      const matBody = new THREE.MeshLambertMaterial({ color: colorHex });
-      if (kind === "bus") {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.6, 8.2), matBody); b.position.y = 1.6; g.add(b);
-        const win = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.85, 7.2), matGlass); win.position.y = 2.05; g.add(win);
-      } else if (kind === "truck") {
-        const cab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.8, 2.0), matRed); cab.position.set(0, 1.35, 2.0); g.add(cab);
-        const box = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.3, 4.4), matWhite); box.position.set(0, 1.75, -1.2); g.add(box);
-      } else if (kind === "motor") {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 1.6), matBody); b.position.y = 0.6; g.add(b);
-        const r = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.7, 0.3), matDarkBlue); r.position.set(0, 1.25, 0); g.add(r);
-      } else {
-        const lo = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.68, 4.0), matBody); lo.position.y = 0.65; g.add(lo);
-        const hi = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.58, 2.1), matBody); hi.position.set(0, 1.25, -0.1); g.add(hi);
+    // 2 Sungai + Jembatan Rangka Baja Kereta & Jembatan Beton Jalan Raya
+    const mWater = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+    [totalLength * 0.35, totalLength * 0.78].forEach(rs => {
+      const sp = sampleLUT(rs, 6, _tmp);
+      const rg = new THREE.Group(); rg.position.set(sp.x, 0, sp.z); rg.rotation.y = sp.yaw;
+      const water = new THREE.Mesh(new THREE.BoxGeometry(110, 0.2, 26), mWater); water.position.set(0, 0.04, 0); rg.add(water);
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.5, 30), new THREE.MeshBasicMaterial({ color: 0x475569, wireframe: true }));
+      truss.position.set(-3.4, 2.5, 0); rg.add(truss);
+      const roadBridge = new THREE.Mesh(new THREE.BoxGeometry(11, 0.8, 30), mSilver);
+      roadBridge.position.set(9.2, 0.4, 0); rg.add(roadBridge);
+      scene.add(rg);
+    });
+
+    // Kota Padat (InstancedMesh untuk Gedung, Rumah, Pohon)
+    const bDayMat = new THREE.MeshLambertMaterial({ map: makeWindowTex("#cbd5e1", false) });
+    const bNightMat = new THREE.MeshLambertMaterial({ map: makeWindowTex("#1e293b", true) });
+    const bldgCount = 110;
+    const bldgInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10, 22, 10), bDayMat, bldgCount);
+    const treeCount = 140;
+    const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 3.4, 6), mWood, treeCount);
+    const leafInst = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 4.2, 6), new THREE.MeshLambertMaterial({ color: 0x166534 }), treeCount);
+    let bIdx = 0, tIdx = 0;
+    for (let s = 20; s < totalLength - 20; s += 28) {
+      if (STATIONS.some(st => Math.abs(wrapS(st.s - s)) < 50)) continue;
+      if (bIdx < bldgCount) {
+        const sp = sampleLUT(s, bIdx % 2 === 0 ? -24 : 30, _tmp);
+        dummy.position.set(sp.x, 11, sp.z); dummy.rotation.set(0, sp.yaw, 0); dummy.scale.set(1, 0.55 + (bIdx % 4) * 0.32, 1); dummy.updateMatrix();
+        bldgInst.setMatrixAt(bIdx++, dummy.matrix);
       }
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.4, kind === "bus" ? 8.6 : 4.2), contactShadowMat);
-      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.04; g.add(sh);
-      return g;
+      if (tIdx < treeCount) {
+        const spT = sampleLUT(s, -11.5 - (tIdx % 3) * 2, _tmp);
+        dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0);
+        dummy.position.set(spT.x, 1.7, spT.z); dummy.updateMatrix(); trunkInst.setMatrixAt(tIdx, dummy.matrix);
+        dummy.position.set(spT.x, 4.6, spT.z); dummy.updateMatrix(); leafInst.setMatrixAt(tIdx++, dummy.matrix);
+      }
     }
+    scene.add(bldgInst, trunkInst, leafInst);
 
+    // NPC Orang-Orang (InstancedMesh ringan di peron stasiun & trotoar jalan raya)
+    const npcBodies = [], npcHeads = [], npcColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xf1f5f9, 0xec4899];
+    const tmpCol = new THREE.Color();
+    STATIONS.forEach(st => {
+      for (let i = 0; i < 14; i++) {
+        const sp = sampleLUT(st.s + (i - 6.5) * 4.2, -3.5 - (i % 3) * 1.1, _tmp);
+        npcBodies.push({ x: sp.x, y: 1.45, z: sp.z, col: npcColors[i % npcColors.length] });
+        npcHeads.push({ x: sp.x, y: 2.15, z: sp.z });
+      }
+    });
+    for (let s = 40; s < totalLength - 40; s += 55) {
+      const sp = sampleLUT(s, 20.8, _tmp);
+      npcBodies.push({ x: sp.x, y: 0.65, z: sp.z, col: npcColors[(Math.floor(s) % npcColors.length)] });
+      npcHeads.push({ x: sp.x, y: 1.35, z: sp.z });
+    }
+    const npcBodyInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.24, 1.0, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), npcBodies.length);
+    const npcHeadInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 6, 6), new THREE.MeshLambertMaterial({ color: 0xf1c27d }), npcHeads.length);
+    for (let i = 0; i < npcBodies.length; i++) {
+      dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0);
+      dummy.position.set(npcBodies[i].x, npcBodies[i].y, npcBodies[i].z); dummy.updateMatrix();
+      npcBodyInst.setMatrixAt(i, dummy.matrix);
+      npcBodyInst.setColorAt(i, tmpCol.setHex(npcBodies[i].col));
+      dummy.position.set(npcHeads[i].x, npcHeads[i].y, npcHeads[i].z); dummy.updateMatrix();
+      npcHeadInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(npcBodyInst, npcHeadInst);
+
+    // Palang Pintu Ganda + Pos Jaga PJL (menutup jalan kendaraan)
+    const crossingGates = [];
+    const CROSSING_SS = [totalLength * 0.08, totalLength * 0.49, totalLength * 0.92];
+    CROSSING_SS.forEach(cs => {
+      const sp = sampleLUT(cs, 0, _tmp);
+      const cg = new THREE.Group(); cg.position.set(sp.x, 0, sp.z); cg.rotation.y = sp.yaw;
+      cg.add(new THREE.Mesh(new THREE.BoxGeometry(36, 0.14, 5.8), mDark)).position.set(4, 0.07, 0);
+      // Pos Jaga PJL
+      const booth = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.0, 2.8), mWhite); booth.position.set(-6.5, 1.5, -5.0); cg.add(booth);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.3, 3.2), mOrange); roof.position.set(-6.5, 3.1, -5.0); cg.add(roof);
+      const pivots = [], lamps = [];
+      [-4.2, 9.2].forEach((px, idx) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.4, 0.24), mDark); post.position.set(px, 1.7, idx === 0 ? 3.4 : -3.4); cg.add(post);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), new THREE.MeshBasicMaterial({ color: 0x450a0a }));
+        lamp.position.set(px, 2.9, idx === 0 ? 3.6 : -3.6); cg.add(lamp); lamps.push(lamp);
+        const piv = new THREE.Group(); piv.position.set(px, 1.15, idx === 0 ? 3.4 : -3.4);
+        for (let b = 0; b < 5; b++) {
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.1), b % 2 === 0 ? mRed : mWhite);
+          seg.position.set(0, 0, (idx === 0 ? -1 : 1) * (b * 1.1 + 0.55));
+          piv.add(seg);
+        }
+        piv.rotation.x = -Math.PI / 2.2;
+        cg.add(piv); pivots.push(piv);
+      });
+      scene.add(cg);
+      crossingGates.push({ s: cs, pivots, lamps });
+    });
+
+    // Kendaraan NPC di jalan raya paralel
     const vehicles = [];
-    const vehColors = [0xf8fafc, 0xef4444, 0x2563eb, 0xf59e0b, 0x10b981, 0x475569];
-    const vehKinds = ["sedan", "bus", "truck", "motor"];
-    for (let i = 0; i < 18; i++) {
-      const dir = i % 2 === 0 ? 1 : -1;
-      const kind = vehKinds[i % vehKinds.length];
-      const vg = createVehicle(kind, vehColors[i % vehColors.length]);
+    const vehColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xf8fafc, 0x6366f1];
+    for (let i = 0; i < 20; i++) {
+      const vg = new THREE.Group();
+      const bodyCol = vehColors[i % vehColors.length];
+      const isBus = i % 5 === 0;
+      const w = isBus ? 2.3 : 1.7, h = isBus ? 2.4 : 1.35, l = isBus ? 7.5 : 4.0;
+      const vBody = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), new THREE.MeshLambertMaterial({ color: bodyCol }));
+      vBody.position.y = h / 2 + 0.35; vg.add(vBody);
       scene.add(vg);
-      vehicles.push({ mesh: vg, s: 90 + i * 240, dir, lat: dir === 1 ? 16.8 : 12.6, speed: kind === "motor" ? 17 : 13 });
+      const dir = i % 2 === 0 ? 1 : -1;
+      vehicles.push({ mesh: vg, s: (i / 20) * totalLength, lat: dir === 1 ? 13.0 : 17.4, dir, speed: isBus ? 9 : 13 + (i % 4) * 2 });
     }
 
-    const pedInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1.5, 0.25), new THREE.MeshLambertMaterial({ color: 0x3b82f6 }), 36);
-    const peds = [];
-    for (let i = 0; i < 36; i++) {
-      peds.push({ s: 120 + i * 115, dir: i % 2 === 0 ? 1 : -1, lat: 20.6, speed: 1.4 });
-    }
-    scene.add(pedInst);
-
-    /* =========================================================================
-       7. ACCURATE, CLEAN, DETAILED 3D TRAIN MODELS (ExtrudeGeometry)
-    ========================================================================= */
-    const texCC206Front = makeKaiLogoTex("CC 206 13 73", "#f1f5f9");
-    const texCC206Side = makeLocoSideTex("CC 206 13 73", "#f26522");
-    const texCC203Front = makeKaiLogoTex("CC 203 02 03", "#f1f5f9", "#1d4ed8");
-    const texCC203Side = makeLocoSideTex("CC 203 02 03", "#1d4ed8", "#1e3a8a");
-    const texCC201Front = makeKaiLogoTex("CC 201 89 16", "#f1f5f9");
-    const texCC201Side = makeLocoSideTex("CC 201 89 16", "#f26522");
+    // Tekstur logo & helper bogie / toast / kualitas grafis
+    const tex206 = makeKaiTex("CC 206 13 73", "#f1f5f9", "#f26522");
+    const tex203 = makeKaiTex("CC 203 02 03", "#f1f5f9", "#1d4ed8");
+    const tex201 = makeKaiTex("CC 201 89 16", "#f1f5f9", "#0e7490");
     const texKrlMask = makeKrlMaskTex();
 
-    function addBogie(parent, zPos, wheels, wheelCount = 3) {
-      const bogie = new THREE.Group(); bogie.position.set(0, 0.52, zPos);
-      bogie.add(new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.3, wheelCount === 3 ? 3.5 : 2.5), matDarkSteel));
-      const wGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.16, 12); wGeo.rotateZ(Math.PI / 2);
-      const azs = wheelCount === 3 ? [-1.15, 0, 1.15] : [-0.85, 0.85];
-      azs.forEach(az => {
-        const wL = new THREE.Mesh(wGeo, matDarkSteel); wL.position.set(-0.92, -0.06, az);
-        const wR = new THREE.Mesh(wGeo, matDarkSteel); wR.position.set(0.92, -0.06, az);
-        bogie.add(wL, wR); wheels.push(wL, wR);
+    function addBogie(parent, zPos, wheels) {
+      const bg = new THREE.Group(); bg.position.set(0, 0.55, zPos);
+      bg.add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.32, 2.2), mBlack));
+      const wGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.16, 10); wGeo.rotateZ(Math.PI / 2);
+      [-0.75, 0.75].forEach(wz => {
+        const wl = new THREE.Mesh(wGeo, mSilver); wl.position.set(-0.88, -0.1, wz);
+        const wr = new THREE.Mesh(wGeo, mSilver); wr.position.set(0.88, -0.1, wz);
+        bg.add(wl, wr); wheels.push(wl, wr);
       });
-      parent.add(bogie);
+      parent.add(bg);
     }
 
-    function addContactShadow(parent, w, len) {
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(w, len), contactShadowMat);
-      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.19; parent.add(sh);
-    }
-
-    function makeExtrudedBox(shape, depth, mat) {
-      const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2 });
-      geo.center();
-      return new THREE.Mesh(geo, mat);
-    }
-
-    function buildPassengerCoach(wheels, variant = "exec", doorMeshes = null) {
-      const g = new THREE.Group();
-      const len = 14.2;
-      addContactShadow(g, 3.2, len + 0.6);
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.38, len), matDarkSteel)).position.y = 0.94;
-      const bodyMat = variant === "vintage" ? matMaroon : matSilver;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(2.84, 2.65, len), bodyMat);
-      body.position.y = 2.46; g.add(body);
-
-      const stripeMat = variant === "krl" ? matRed : (variant === "vintage" ? matBrass : matOrange);
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(2.88, 0.32, len + 0.02), stripeMat)).position.y = 1.85;
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(2.89, 0.78, len - 1.4), matGlass)).position.y = 2.72;
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.24, len), variant === "vintage" ? matBlack : matSilver)).position.y = 3.88;
-
-      if (variant === "krl") {
-        g.add(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 3.6), matCerulean)).position.set(0, 0.68, 0);
-        // Roof AC pods
-        [-3.4, 3.4].forEach(az => {
-          g.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.32, 2.8), matWhite)).position.set(0, 4.12, az);
-        });
-        // Sliding doors animated
-        if (doorMeshes) {
-          [-1.44, 1.44].forEach(dx => {
-            [-3.8, 3.8].forEach(dz => {
-              const d = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.95, 1.15), matSilver);
-              d.position.set(dx, 2.15, dz); d.userData.baseZ = dz; d.userData.side = dx > 0 ? 1 : -1;
-              g.add(d); doorMeshes.push(d);
-            });
-          });
-        }
-      }
-      // Gangway diaphragm
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.3, 0.65), matBlack)).position.set(0, 2.35, -len / 2 - 0.3);
-      addBogie(g, -4.5, wheels, 2); addBogie(g, 4.5, wheels, 2);
-      return g;
-    }
-
-    function buildTrainConsist(type) {
-      const cars = [], wheels = [], rods = [], doors = [];
-      let spot = null;
-
-      if (type === "cc206") {
-        const loco = new THREE.Group();
-        addContactShadow(loco, 3.3, 14.4);
-        const frontMat = new THREE.MeshLambertMaterial({ map: texCC206Front });
-        const sideMat = new THREE.MeshLambertMaterial({ map: texCC206Side });
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.44, 13.6), matDarkSteel)).position.y = 0.96;
-
-        // Extruded slightly-inward angled double cab profile
-        const cabShape = new THREE.Shape();
-        cabShape.moveTo(-1.38, 0); cabShape.lineTo(1.38, 0);
-        cabShape.lineTo(1.22, 2.85); cabShape.lineTo(-1.22, 2.85); cabShape.closePath();
-
-        const hood = new THREE.Mesh(new THREE.BoxGeometry(2.54, 2.55, 8.2), [sideMat, sideMat, matWhite, matWhite, matWhite, matWhite]);
-        hood.position.set(0, 2.48, 0); loco.add(hood);
-
-        const cabF = makeExtrudedBox(cabShape, 2.6, matWhite); cabF.position.set(0, 2.62, 5.2); loco.add(cabF);
-        const cabR = makeExtrudedBox(cabShape, 2.6, matWhite); cabR.position.set(0, 2.62, -5.2); loco.add(cabR);
-
-        // Front logo plate, windshields, wipers, headlights & red cowcatcher
-        const fPlate = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.0), frontMat); fPlate.position.set(0, 2.08, 6.6); loco.add(fPlate);
-        [-0.58, 0.58].forEach(wx => {
-          loco.add(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.72, 0.1), matGlass)).position.set(wx, 3.22, 6.54);
-        });
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.24, 0.14), matBlack)).position.set(0, 3.82, 6.48);
-        loco.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), matHeadlight)).position.set(-0.18, 3.82, 6.56);
-        loco.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), matHeadlight)).position.set(0.18, 3.82, 6.56);
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.68, 0.85), matRed)).position.set(0, 0.7, 6.52);
-
-        addBogie(loco, -4.1, wheels, 3); addBogie(loco, 4.1, wheels, 3);
-        scene.add(loco); cars.push({ group: loco, offsetS: 0 });
-        for (let i = 1; i <= 3; i++) { const c = buildPassengerCoach(wheels, "exec"); scene.add(c); cars.push({ group: c, offsetS: -i * 15.2 }); }
-
-      } else if (type === "cc203") {
-        const loco = new THREE.Group();
-        addContactShadow(loco, 3.3, 14.4);
-        const frontMat = new THREE.MeshLambertMaterial({ map: texCC203Front });
-        const sideMat = new THREE.MeshLambertMaterial({ map: texCC203Side });
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.44, 13.6), matDarkSteel)).position.y = 0.96;
-
-        // Slanted aerodynamic nose profile via ExtrudeGeometry
-        const noseShape = new THREE.Shape();
-        noseShape.moveTo(-1.35, 0); noseShape.lineTo(1.35, 0);
-        noseShape.lineTo(1.2, 2.75); noseShape.lineTo(-1.2, 2.75); noseShape.closePath();
-        const cab = makeExtrudedBox(noseShape, 2.8, matWhite); cab.position.set(0, 2.55, 4.8); cab.rotation.x = -0.18; loco.add(cab);
-
-        const hood = new THREE.Mesh(new THREE.BoxGeometry(2.54, 2.52, 8.8), [sideMat, sideMat, matWhite, matWhite, matWhite, matWhite]);
-        hood.position.set(0, 2.48, -0.8); loco.add(hood);
-
-        const fPlate = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.0), frontMat);
-        fPlate.position.set(0, 2.02, 6.45); fPlate.rotation.x = -0.18; loco.add(fPlate);
-        [-0.58, 0.58].forEach(wx => {
-          const ws = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.72, 0.1), matGlass);
-          ws.position.set(wx, 3.16, 6.24); ws.rotation.x = -0.18; loco.add(ws);
-        });
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.68, 0.9), matRed)).position.set(0, 0.7, 6.45);
-        addBogie(loco, -4.1, wheels, 3); addBogie(loco, 4.1, wheels, 3);
-        scene.add(loco); cars.push({ group: loco, offsetS: 0 });
-        for (let i = 1; i <= 3; i++) { const c = buildPassengerCoach(wheels, "exec"); scene.add(c); cars.push({ group: c, offsetS: -i * 15.2 }); }
-
-      } else if (type === "cc201") {
-        const loco = new THREE.Group();
-        addContactShadow(loco, 3.3, 14.4);
-        const frontMat = new THREE.MeshLambertMaterial({ map: texCC201Front });
-        const sideMat = new THREE.MeshLambertMaterial({ map: texCC201Side });
-        // Signature teal/tosca walkway skirt trim
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.42, 13.8), matTeal)).position.y = 0.98;
-        // Thin teal handrails along sides
-        [-1.38, 1.38].forEach(hx => {
-          loco.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 12.6), matTeal)).position.set(hx, 1.85, 0);
-        });
-        // Stepped short hood nose + taller cab behind + long rear hood
-        const shortHood = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.65, 2.2), matWhite); shortHood.position.set(0, 2.02, 5.4); loco.add(shortHood);
-        const fPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.88), frontMat); fPlate.position.set(0, 2.08, 6.52); loco.add(fPlate);
-        const tallCab = new THREE.Mesh(new THREE.BoxGeometry(2.74, 2.95, 2.4), matWhite); tallCab.position.set(0, 2.66, 3.3); loco.add(tallCab);
-        [-0.6, 0.6].forEach(wx => {
-          loco.add(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.68, 0.1), matGlass)).position.set(wx, 3.45, 4.52);
-        });
-        const longHood = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.52, 8.2), [sideMat, sideMat, matWhite, matWhite, matWhite, matWhite]);
-        longHood.position.set(0, 2.45, -1.9); loco.add(longHood);
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.68, 0.9), matRed)).position.set(0, 0.68, 6.55);
-        addBogie(loco, -4.1, wheels, 3); addBogie(loco, 4.1, wheels, 3);
-        scene.add(loco); cars.push({ group: loco, offsetS: 0 });
-        for (let i = 1; i <= 3; i++) { const c = buildPassengerCoach(wheels, "exec"); scene.add(c); cars.push({ group: c, offsetS: -i * 15.2 }); }
-
-      } else if (type === "krl") {
-        const maskMat = new THREE.MeshLambertMaterial({ map: texKrlMask });
-        for (let i = 0; i < 4; i++) {
-          const car = buildPassengerCoach(wheels, "krl", doors);
-          if (i === 0) {
-            const mask = new THREE.Mesh(new THREE.PlaneGeometry(2.84, 2.65), maskMat); mask.position.set(0, 2.46, 7.12); car.add(mask);
-            car.add(new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.62, 0.65), matRed)).position.set(0, 0.72, 7.05);
-          }
-          if (i === 1 || i === 2) {
-            car.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.16), matDarkSteel)).position.set(0, 5.42, 0);
-            car.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.35, 0.1), matDarkSteel)).position.set(0, 4.7, 0);
-          }
-          scene.add(car); cars.push({ group: car, offsetS: -i * 14.9 });
-        }
-
-      } else {
-        // Uap Heritage
-        const loco = new THREE.Group();
-        addContactShadow(loco, 3.2, 12.2);
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.44, 11.2), matRed)).position.y = 0.96;
-        const boiler = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 7.6, 14), matBlack);
-        boiler.rotation.x = Math.PI / 2; boiler.position.set(0, 2.35, 1.6); loco.add(boiler);
-        // Brass bands
-        [-0.4, 1.8, 3.8].forEach(bz => {
-          const band = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.14, 14), matBrass);
-          band.rotation.x = Math.PI / 2; band.position.set(0, 2.35, bz); loco.add(band);
-        });
-        loco.add(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 1.4, 10), matBlack)).position.set(0, 3.6, 4.4);
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.85, 2.75, 3.1), matBlack)).position.set(0, 2.6, -3.5);
-        loco.add(new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.22, 3.35), matRed)).position.set(0, 4.05, -3.5);
-        const wGeo = new THREE.CylinderGeometry(0.72, 0.72, 0.18, 12); wGeo.rotateZ(Math.PI / 2);
-        [-1.2, 0.8, 2.8].forEach(wz => {
-          const wL = new THREE.Mesh(wGeo, matRed); wL.position.set(-1.15, 0.72, wz);
-          const wR = new THREE.Mesh(wGeo, matRed); wR.position.set(1.15, 0.72, wz);
-          loco.add(wL, wR); wheels.push(wL, wR);
-        });
-        const rodL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 4.4), matSilver); rodL.position.set(-1.3, 0.72, 0.8);
-        const rodR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 4.4), matSilver); rodR.position.set(1.3, 0.72, 0.8);
-        loco.add(rodL, rodR); rods.push(rodL, rodR);
-        scene.add(loco); cars.push({ group: loco, offsetS: 0 });
-        for (let i = 1; i <= 3; i++) { const c = buildPassengerCoach(wheels, "vintage"); scene.add(c); cars.push({ group: c, offsetS: -i * 15.0 }); }
-      }
-      return { cars, wheels, rods, doors, spot };
-    }
-
-    function disposeConsist(c) { if (c) c.cars.forEach(x => scene.remove(x.group)); }
-    const _consistSp = { x: 0, z: 0, tx: 0, tz: 0, rx: 0, rz: 0, yaw: 0 };
-    function positionConsist(c, headS, lat = 0, rev = false, sway = 0) {
-      for (let i = 0; i < c.cars.length; i++) {
-        const car = c.cars[i];
-        sampleTrack(headS + (rev ? -car.offsetS : car.offsetS), lat, _consistSp);
-        car.group.position.set(_consistSp.x, sway, _consistSp.z);
-        car.group.rotation.y = _consistSp.yaw + (rev ? Math.PI : 0);
-      }
-    }
-
-    /* =========================================================================
-       8. STATE, QUALITY, ENVIRONMENT & CONTROLS
-    ========================================================================= */
-    const state = {
-      started: false, trainType: "cc206", mode: "masinis", timeOfDay: "pagi", weather: "cerah", quality: "sedang",
-      camMode: "follow", orbitYaw: 0.45, orbitPitch: 0.22, dragging: false, lastX: 0, lastY: 0,
-      s: 185, speed: 0, notch: 0, reverser: 1, braking: false, emergency: false,
-      doorsOpen: false, headlightOn: true, currSt: 0, nextSt: 1, serviced: new Set([0]), score: 0,
-      npcDwell: 0, hornedCrossings: new Set()
-    };
-    let playerConsist = buildTrainConsist(state.trainType);
-    let npcConsist = buildTrainConsist("krl");
-    let npcS = 680;
-
-    function toast(msg, cls = "border-emerald-400/60 text-emerald-300") {
+    function toast(msg, cls = "border-orange-400/60 text-white") {
       const box = document.getElementById("toastBox");
       const el = document.createElement("div");
-      el.className = `glass px-4 py-2 rounded-xl text-xs font-bold border shadow-xl toast-anim ${cls}`;
-      el.textContent = msg; box.appendChild(el);
-      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 250); }, 2200);
+      el.className = `glass toast-anim px-4 py-2 rounded-xl text-xs font-bold border shadow-xl ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 220); }, 2600);
     }
 
     function applyQuality(q) {
       state.quality = q;
-      const cfg = QUALITY_CFG[q];
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.pixelRatio));
-      camera.far = cfg.far;
-      camera.updateProjectionMatrix();
-      scene.fog.density = state.weather === "kabut" ? 0.008 : (state.weather === "hujan" ? 0.0048 : cfg.fogDensity);
+      const dpr = q === "low" ? 0.75 : (q === "med" ? Math.min(window.devicePixelRatio || 1, 1.35) : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
       document.getElementById("menuQualitySelect").value = q;
-      document.getElementById("hudQualitySelect").value = q;
+      document.getElementById("pauseQualitySelect").value = q;
     }
 
-    function applyEnvironment() {
-      const tod = state.timeOfDay, w = state.weather;
-      if (tod === "pagi") {
-        scene.background.setHex(w === "hujan" ? 0x475569 : (w === "berawan" ? 0x94a3b8 : 0x87ceeb));
-        scene.fog.color.setHex(w === "hujan" ? 0x475569 : 0xcbe4f9);
-        ambientLight.intensity = w === "hujan" ? 0.55 : 0.72; sunLight.intensity = w === "hujan" ? 0.45 : 0.85;
-        towerInst.material = buildingMatDay;
-      } else if (tod === "senja") {
-        scene.background.setHex(0xea580c); scene.fog.color.setHex(0xc2410c);
-        ambientLight.intensity = 0.58; sunLight.intensity = 0.7;
-        towerInst.material = buildingMatNight;
+    function buildWagon(wagonType, wheels, isKrl = false, doors = null) {
+      const g = new THREE.Group(); const len = 14.5;
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.36, len), mDark)).position.y = 0.98;
+      if (!isKrl && wagonType === "container") {
+        // Kargo Container Flatbed
+        const c1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 6.4), mBlue); c1.position.set(0, 2.4, 3.5); g.add(c1);
+        const c2 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 6.4), mRed); c2.position.set(0, 2.4, -3.5); g.add(c2);
+      } else if (!isKrl && wagonType === "coal") {
+        // Kargo Batu Bara Hopper Babaranjang
+        const hop = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.1, 13.0), mDark); hop.position.set(0, 2.15, 0); g.add(hop);
+        const coal = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 12.2), mBlack); coal.position.set(0, 3.35, 0); g.add(coal);
       } else {
-        scene.background.setHex(0x090d16); scene.fog.color.setHex(0x0f172a);
-        ambientLight.intensity = 0.38; sunLight.intensity = 0.25;
-        towerInst.material = buildingMatNight;
-      }
-      scene.fog.density = w === "kabut" ? 0.008 : (w === "hujan" ? 0.0048 : QUALITY_CFG[state.quality].fogDensity);
-      cloudMat.color.setHex(w === "hujan" ? 0x475569 : 0xffffff);
-      rainSystem.visible = w === "hujan";
-      document.querySelectorAll(".time-btn, .menu-time-btn").forEach(b => b.classList.toggle("chip-active", (b.dataset.time || b.dataset.menuTime) === tod));
-      document.querySelectorAll(".menu-weather-btn").forEach(b => b.classList.toggle("chip-active", b.dataset.menuWeather === w));
-      document.getElementById("hudWeatherSelect").value = w;
-    }
-
-    function switchTrain(t) {
-      state.trainType = t; disposeConsist(playerConsist); playerConsist = buildTrainConsist(t);
-      document.querySelectorAll(".train-btn, .menu-train-btn").forEach(b => b.classList.toggle("chip-active", (b.dataset.train || b.dataset.menuTrain) === t));
-      if (state.started) toast(`Kereta: ${TRAIN_SPECS[t].name}`);
-    }
-    function setMode(m) {
-      state.mode = m;
-      document.querySelectorAll(".mode-btn, .menu-mode-btn").forEach(b => b.classList.toggle("chip-active", (b.dataset.mode || b.dataset.menuMode) === m));
-      document.getElementById("driverConsole").classList.toggle("hidden", m === "npc");
-      document.getElementById("npcConsole").classList.toggle("hidden", m !== "npc");
-    }
-    function toggleReverser() {
-      if (Math.abs(state.speed) > 1.5) { toast("Hentikan kereta dulu!", "border-amber-400/60 text-amber-300"); return; }
-      state.reverser = state.reverser === 1 ? -1 : (state.reverser === -1 ? 0 : 1);
-      const lbl = state.reverser === 1 ? "MAJU" : (state.reverser === -1 ? "MUNDUR" : "NETRAL");
-      document.getElementById("btnRev").textContent = `↕ ${lbl}`; document.getElementById("hudRev").textContent = lbl;
-    }
-    function toggleDoors() {
-      if (Math.abs(state.speed) > 1.5) { toast("Hentikan kereta dulu!", "border-rose-400/60 text-rose-300"); return; }
-      state.doorsOpen = !state.doorsOpen;
-      if (state.doorsOpen) {
-        audio.chime();
-        const target = STATIONS[state.nextSt];
-        if (target && Math.abs(state.s - target.s) < 42 && !state.serviced.has(state.nextSt)) {
-          state.serviced.add(state.nextSt);
-          const pts = Math.abs(state.s - target.s) < 12 ? 1000 : 650;
-          state.score += pts; state.currSt = state.nextSt;
-          toast(`Tiba di ${target.name} (+${pts})`, "border-amber-400/70 text-amber-300");
-          if (state.nextSt === STATIONS.length - 1) {
-            document.getElementById("finalScore").textContent = state.score;
-            document.getElementById("finishModal").classList.remove("hidden");
-            document.getElementById("finishModal").classList.add("flex");
-          } else { state.nextSt++; }
+        // Kereta Penumpang / KRL
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.86, 2.65, len), mSilver); body.position.y = 2.48; g.add(body);
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.36, len + 0.02), isKrl ? mRed : mOrange)).position.y = 1.85;
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(2.91, 0.82, len - 1.2), mGlass)).position.y = 2.72;
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.24, len), mSilver)).position.y = 3.92;
+        if (isKrl) {
+          g.add(new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.45, 3.6), mTeal)).position.set(0, 0.72, 0);
+          if (doors) {
+            // Pintu geser kiri & kanan (animasi buka/tutup)
+            [-1.45, 1.45].forEach(sideX => {
+              [-4.2, 0, 4.2].forEach(dz => {
+                const darkGap = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.05), mBlack);
+                darkGap.position.set(sideX + (sideX < 0 ? 0.01 : -0.01), 2.25, dz);
+                darkGap.rotation.y = sideX < 0 ? -Math.PI / 2 : Math.PI / 2;
+                g.add(darkGap);
+                [-0.28, 0.28].forEach((leafOff, li) => {
+                  const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.02, 0.54), mSilver);
+                  leaf.position.set(sideX, 2.25, dz + leafOff);
+                  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.54), mRed);
+                  stripe.position.y = -0.35; leaf.add(stripe);
+                  g.add(leaf);
+                  doors.push({ mesh: leaf, baseZ: dz + leafOff, slideDir: li === 0 ? -1 : 1 });
+                });
+              });
+            });
+          }
         }
       }
+      addBogie(g, -4.5, wheels); addBogie(g, 4.5, wheels);
+      return g;
     }
 
-    // Bind UI Events
+    function buildTrainConsist(type, wagonType) {
+      const cars = [], wheels = [], rods = [], doors = [];
+      let headLight = null, headTarget = null, lampBulbs = [];
+      const addHeadlamp = (parent, x, y, z) => {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef9c3 }));
+        bulb.position.set(x, y, z); parent.add(bulb); lampBulbs.push(bulb);
+      };
+      if (type === "cc206" || type === "cc203" || type === "cc201") {
+        const loco = new THREE.Group();
+        const frameMat = type === "cc201" ? mTeal : mDark;
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.44, 13.8), frameMat)).position.y = 0.98;
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 8.8), mWhite); hood.position.set(0, 2.48, -0.4); loco.add(hood);
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.75, 8.85), type === "cc203" ? mBlue : mOrange)).position.set(0, 1.85, -0.4);
+        const kaiMat = new THREE.MeshBasicMaterial({ map: type === "cc206" ? tex206 : (type === "cc203" ? tex203 : tex201) });
+        if (type === "cc201") {
+          const cab = new THREE.Mesh(new THREE.BoxGeometry(2.82, 2.95, 2.8), mWhite); cab.position.set(0, 2.68, 3.4); loco.add(cab);
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.85, 2.2), mWhite); nose.position.set(0, 2.1, 5.6); loco.add(nose);
+          const fLogo = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), kaiMat); fLogo.position.set(0, 2.1, 6.72); loco.add(fLogo);
+          [-0.65, 0.65].forEach(wx => { loco.add(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.75, 0.1), mGlass)).position.set(wx, 3.55, 4.82); });
+          addHeadlamp(loco, -0.22, 4.02, 4.82); addHeadlamp(loco, 0.22, 4.02, 4.82);
+        } else {
+          const is206 = type === "cc206";
+          const cabF = new THREE.Mesh(new THREE.BoxGeometry(2.82, 2.9, 2.9), mWhite);
+          cabF.position.set(0, 2.65, 5.2); if (!is206) cabF.rotation.x = -0.14; loco.add(cabF);
+          const fLogo = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.92), kaiMat);
+          fLogo.position.set(0, 2.08, is206 ? 6.67 : 6.76); loco.add(fLogo);
+          [-0.65, 0.65].forEach(wx => {
+            const ws = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.78, 0.1), mGlass);
+            ws.position.set(wx, 3.22, is206 ? 6.66 : 6.56); if (!is206) ws.rotation.x = -0.14; loco.add(ws);
+          });
+          addHeadlamp(loco, -0.22, 3.88, is206 ? 6.65 : 6.42); addHeadlamp(loco, 0.22, 3.88, is206 ? 6.65 : 6.42);
+          if (is206) {
+            const cabR = new THREE.Mesh(new THREE.BoxGeometry(2.82, 2.9, 2.6), mWhite); cabR.position.set(0, 2.65, -5.2); loco.add(cabR);
+          }
+        }
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.68, 0.85), mRed)).position.set(0, 0.72, 6.55);
+        addBogie(loco, -4.1, wheels); addBogie(loco, 4.1, wheels); scene.add(loco);
+        cars.push({ group: loco, offsetS: 0 });
+        for (let i = 1; i <= 3; i++) { const w = buildWagon(wagonType, wheels, false); scene.add(w); cars.push({ group: w, offsetS: -i * 15.6 }); }
+      } else if (type === "krl") {
+        const maskMat = new THREE.MeshBasicMaterial({ map: texKrlMask });
+        for (let i = 0; i < 6; i++) {
+          const c = buildWagon("passenger", wheels, true, doors);
+          if (i === 0) {
+            const mask = new THREE.Mesh(new THREE.PlaneGeometry(2.86, 2.65), maskMat); mask.position.set(0, 2.48, 7.28); c.add(mask);
+            addHeadlamp(c, -0.7, 1.62, 7.3); addHeadlamp(c, 0.7, 1.62, 7.3);
+          }
+          if (i === 1 || i === 4) { c.add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.16), mDark)).position.set(0, 5.4, 0); }
+          scene.add(c); cars.push({ group: c, offsetS: -i * 15.3 });
+        }
+      } else {
+        const loco = new THREE.Group();
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.44, 11.2), mRed)).position.y = 0.98;
+        const boiler = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 7.6, 14), mBlack);
+        boiler.rotation.x = Math.PI / 2; boiler.position.set(0, 2.38, 1.6); loco.add(boiler);
+        loco.add(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 1.35, 10), mBlack)).position.set(0, 3.6, 4.4);
+        loco.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), mBrass)).position.set(0, 3.35, 1.6);
+        loco.add(new THREE.Mesh(new THREE.BoxGeometry(2.85, 2.8, 3.1), mBlack)).position.set(0, 2.62, -3.5);
+        addHeadlamp(loco, 0, 2.85, 5.48);
+        const wGeo = new THREE.CylinderGeometry(0.72, 0.72, 0.18, 12); wGeo.rotateZ(Math.PI / 2);
+        [-1.2, 0.8, 2.8].forEach(wz => {
+          const l = new THREE.Mesh(wGeo, mRed); l.position.set(-1.15, 0.72, wz);
+          const r = new THREE.Mesh(wGeo, mRed); r.position.set(1.15, 0.72, wz);
+          loco.add(l, r); wheels.push(l, r);
+        });
+        const rL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 4.4), mSilver); rL.position.set(-1.3, 0.72, 0.8);
+        const rR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 4.4), mSilver); rR.position.set(1.3, 0.72, 0.8);
+        loco.add(rL, rR); rods.push(rL, rR);
+        scene.add(loco); cars.push({ group: loco, offsetS: 0 });
+        for (let i = 1; i <= 2; i++) { const w = buildWagon(wagonType, wheels, false); scene.add(w); cars.push({ group: w, offsetS: -i * 15.6 }); }
+      }
+      // SpotLight lampu sorot depan kereta
+      headLight = new THREE.SpotLight(0xfff7cc, 0, 85, Math.PI / 5, 0.45, 1);
+      headLight.position.set(0, 3.4, 6.8);
+      headTarget = new THREE.Object3D(); headTarget.position.set(0, 0.5, 42);
+      cars[0].group.add(headLight); cars[0].group.add(headTarget);
+      headLight.target = headTarget;
+      return { cars, wheels, rods, doors, headLight, lampBulbs };
+    }
+    function disposeConsist(c) { if (c) c.cars.forEach(x => scene.remove(x.group)); }
+    function positionConsist(c, headS, lat = 0, rev = false, sway = 0) {
+      for (let i = 0; i < c.cars.length; i++) {
+        const car = c.cars[i];
+        const sp = sampleLUT(headS + (rev ? -car.offsetS : car.offsetS), lat, _tmp);
+        car.group.position.set(sp.x, sway, sp.z);
+        car.group.rotation.y = sp.yaw + (rev ? Math.PI : 0);
+      }
+    }
+
+    /* =========================================================================
+       9. STATE, SETTINGS, PAUSE MENU & TOUCHSCREEN POINTER EVENTS
+    ========================================================================= */
+    const state = {
+      started: false, paused: false, trainType: "cc206", wagonType: "passenger",
+      mode: "masinis", timeOfDay: "pagi", weather: "cerah", quality: "med",
+      camMode: "follow", orbitYaw: 0.45, orbitPitch: 0.24, orbitDist: 21,
+      s: STATIONS[0].s, speed: 0, notch: 0, reverser: 1, braking: false, emergency: false,
+      doorsOpen: false, lightsOn: false, currSt: 0, nextSt: 1, score: 0, npcDwell: 0
+    };
+    let playerConsist = buildTrainConsist(state.trainType, state.wagonType);
+    let npcConsist = buildTrainConsist("krl", "passenger");
+    let npcS = totalLength * 0.3;
+
+    function updateTrainControlsVisibility() {
+      const isKrl = state.trainType === "krl";
+      document.getElementById("btnDoors").classList.toggle("hidden", !isKrl);
+      if (!isKrl) state.doorsOpen = false;
+    }
+    function applyLights() {
+      if (playerConsist && playerConsist.headLight) {
+        playerConsist.headLight.intensity = state.lightsOn ? 3.8 : 0;
+        playerConsist.lampBulbs.forEach(b => b.material.color.setHex(state.lightsOn ? 0xffffff : 0x334155));
+      }
+      const btn = document.getElementById("btnLight");
+      if (btn) btn.className = `btn-ui px-2 py-2 rounded-xl text-[11px] font-bold text-white cursor-pointer ${state.lightsOn ? "bg-yellow-400 text-slate-900 shadow-lg shadow-yellow-400/50" : "bg-slate-700 hover:bg-slate-600"}`;
+    }
+    updateTrainControlsVisibility();
+    applyLights();
+    function applyEnv() {
+      const tod = state.timeOfDay, w = state.weather;
+      const isNight = tod === "malam";
+      scene.background.setHex(tod === "pagi" ? (w === "hujan" ? 0x64748b : 0x87ceeb) : (tod === "senja" ? 0xc2410c : 0x0b1120));
+      scene.fog.color.copy(scene.background);
+      scene.fog.density = w === "kabut" ? 0.0055 : (w === "hujan" ? 0.0028 : 0.0014);
+      ambientLight.intensity = isNight ? 0.45 : (tod === "senja" ? 0.58 : 0.75);
+      dirLight.intensity = isNight ? 0.25 : (tod === "senja" ? 0.75 : 0.85);
+      bldgInst.material = isNight ? bNightMat : bDayMat;
+      rainLines.visible = w === "hujan";
+      document.querySelectorAll(".menu-time-btn").forEach(b => b.classList.toggle("chip-active", b.dataset.menuTime === tod));
+      document.getElementById("menuWeatherSelect").value = w;
+      document.getElementById("pauseTimeSelect").value = tod;
+      document.getElementById("pauseWeatherSelect").value = w;
+    }
+
+    function togglePause(force) {
+      if (!state.started) return;
+      state.paused = typeof force === "boolean" ? force : !state.paused;
+      const modal = document.getElementById("pauseModal");
+      modal.classList.toggle("hidden", !state.paused);
+      modal.classList.toggle("flex", state.paused);
+      if (state.paused) updateMusicUI();
+    }
+
+    function rebuildPlayer() {
+      disposeConsist(playerConsist);
+      playerConsist = buildTrainConsist(state.trainType, state.wagonType);
+      updateTrainControlsVisibility();
+      applyLights();
+    }
+
+    // Bind Menu & Controls
+    document.querySelectorAll(".menu-train-btn").forEach(b => b.addEventListener("click", () => {
+      state.trainType = b.dataset.menuTrain;
+      document.querySelectorAll(".menu-train-btn").forEach(x => x.classList.toggle("card-active", x === b));
+      rebuildPlayer();
+    }));
+    document.querySelectorAll(".menu-wagon-btn").forEach(b => b.addEventListener("click", () => {
+      state.wagonType = b.dataset.menuWagon;
+      document.querySelectorAll(".menu-wagon-btn").forEach(x => x.classList.toggle("card-active", x === b));
+      rebuildPlayer();
+    }));
+    document.querySelectorAll(".menu-mode-btn").forEach(b => b.addEventListener("click", () => {
+      state.mode = b.dataset.menuMode;
+      document.querySelectorAll(".menu-mode-btn").forEach(x => x.classList.toggle("chip-active", x === b));
+      document.getElementById("driverConsole").classList.toggle("hidden", state.mode === "npc");
+      document.getElementById("npcConsole").classList.toggle("hidden", state.mode !== "npc");
+    }));
+    document.querySelectorAll(".menu-time-btn").forEach(b => b.addEventListener("click", () => { state.timeOfDay = b.dataset.menuTime; applyEnv(); }));
+    document.getElementById("menuWeatherSelect").addEventListener("change", e => { state.weather = e.target.value; applyEnv(); });
     document.getElementById("menuQualitySelect").addEventListener("change", e => applyQuality(e.target.value));
-    document.getElementById("hudQualitySelect").addEventListener("change", e => applyQuality(e.target.value));
+    document.getElementById("pauseQualitySelect").addEventListener("change", e => applyQuality(e.target.value));
+    document.getElementById("pauseTimeSelect").addEventListener("change", e => { state.timeOfDay = e.target.value; applyEnv(); });
+    document.getElementById("pauseWeatherSelect").addEventListener("change", e => { state.weather = e.target.value; applyEnv(); });
     document.getElementById("btnMusicMenu").addEventListener("click", () => audio.toggleMusic());
-    document.getElementById("btnMusicHud").addEventListener("click", () => audio.toggleMusic());
     document.getElementById("btnNextTrackMenu").addEventListener("click", () => audio.nextTrack());
-    document.getElementById("btnNextTrackHud").addEventListener("click", () => audio.nextTrack());
-    document.getElementById("hudWeatherSelect").addEventListener("change", e => { state.weather = e.target.value; applyEnvironment(); });
-    document.querySelectorAll(".menu-weather-btn").forEach(b => b.addEventListener("click", () => { state.weather = b.dataset.menuWeather; applyEnvironment(); }));
-    document.querySelectorAll(".menu-train-btn, .train-btn").forEach(b => b.addEventListener("click", () => switchTrain(b.dataset.menuTrain || b.dataset.train)));
-    document.querySelectorAll(".menu-mode-btn, .mode-btn").forEach(b => b.addEventListener("click", () => setMode(b.dataset.menuMode || b.dataset.mode)));
-    document.querySelectorAll(".menu-time-btn, .time-btn").forEach(b => b.addEventListener("click", () => { state.timeOfDay = b.dataset.menuTime || b.dataset.time; applyEnvironment(); }));
+    document.getElementById("btnPauseMusicToggle").addEventListener("click", () => audio.toggleMusic());
+    document.getElementById("btnPauseNextTrack").addEventListener("click", () => audio.nextTrack());
+    document.getElementById("sfxVolSlider").addEventListener("input", e => {
+      audio.sfxVol = e.target.value / 100;
+      document.getElementById("sfxVolLabel").textContent = `${e.target.value}%`;
+    });
 
     document.getElementById("btnStart").addEventListener("click", () => {
       audio.init(); if (!audio.musicOn) audio.toggleMusic();
-      state.started = true;
+      state.started = true; state.paused = false;
       document.getElementById("splashOverlay").classList.add("hidden");
       document.getElementById("hudTop").classList.remove("hidden");
       document.getElementById("hudBottom").classList.remove("hidden");
-      audio.chime(); toast("Berangkat dari Stasiun Gambir!");
+      audio.chime(); toast(`Berangkat dari Gambir (${TRAIN_SPECS[state.trainType].name})`);
     });
-    document.getElementById("btnRestart").addEventListener("click", () => {
-      state.s = STATIONS[0].s; state.speed = 0; state.notch = 0; state.reverser = 1;
-      state.braking = false; state.emergency = false; state.doorsOpen = false;
-      state.currSt = 0; state.nextSt = 1; state.serviced = new Set([0]); state.score = 0;
+    document.getElementById("btnOpenMenu").addEventListener("click", () => togglePause(true));
+    document.getElementById("btnClosePauseX").addEventListener("click", () => togglePause(false));
+    document.getElementById("btnResume").addEventListener("click", () => togglePause(false));
+    document.getElementById("btnReturnHome").addEventListener("click", () => {
+      state.paused = false; state.started = false;
+      state.s = STATIONS[0].s; state.speed = 0; state.notch = 0; state.braking = false; state.emergency = false; state.doorsOpen = false;
+      state.currSt = 0; state.nextSt = 1; state.score = 0;
       document.getElementById("throttleSlider").value = 0;
-      document.getElementById("finishModal").classList.add("hidden"); document.getElementById("finishModal").classList.remove("flex");
+      document.getElementById("pauseModal").classList.add("hidden"); document.getElementById("pauseModal").classList.remove("flex");
+      document.getElementById("hudTop").classList.add("hidden"); document.getElementById("hudBottom").classList.add("hidden");
+      document.getElementById("splashOverlay").classList.remove("hidden");
     });
+
     document.getElementById("btnCamera").addEventListener("click", () => {
       state.camMode = CAM_MODES[(CAM_MODES.indexOf(state.camMode) + 1) % CAM_MODES.length];
       document.getElementById("camLabel").textContent = CAM_LABELS[state.camMode];
-    });
-    document.getElementById("btnMute").addEventListener("click", () => {
-      audio.init(); audio.muted = !audio.muted;
-      document.getElementById("muteIcon").textContent = audio.muted ? "🔇" : "🔊";
     });
     document.getElementById("throttleSlider").addEventListener("input", e => {
       if (state.doorsOpen) { e.target.value = 0; return; }
       state.braking = false; state.emergency = false; state.notch = parseInt(e.target.value, 10);
     });
-    document.getElementById("btnRev").addEventListener("click", toggleReverser);
-    document.getElementById("btnBrake").addEventListener("click", () => {
-      state.notch = 0; document.getElementById("throttleSlider").value = 0;
-      state.braking = !state.braking; state.emergency = false;
-      if (state.braking && Math.abs(state.speed) > 4) audio.brakeHiss();
+    document.getElementById("btnRev").addEventListener("click", () => {
+      if (Math.abs(state.speed) > 1.5) return;
+      state.reverser = state.reverser === 1 ? -1 : 1;
+      const lbl = state.reverser === 1 ? "MAJU" : "MUNDUR";
+      document.getElementById("btnRev").textContent = `↕ ${lbl}`; document.getElementById("hudRev").textContent = lbl;
     });
-    document.getElementById("btnEmergency").addEventListener("click", () => {
-      state.notch = 0; document.getElementById("throttleSlider").value = 0;
-      state.emergency = true; state.braking = true; audio.brakeHiss();
-      toast("REM DARURAT!", "border-red-500 text-red-300");
+    document.getElementById("btnBrake").addEventListener("click", () => { state.notch = 0; document.getElementById("throttleSlider").value = 0; state.braking = !state.braking; state.emergency = false; });
+    document.getElementById("btnEmergency").addEventListener("click", () => { state.notch = 0; document.getElementById("throttleSlider").value = 0; state.emergency = true; state.braking = true; toast("REM DARURAT!", "border-red-500 text-red-300"); });
+    document.getElementById("btnLight").addEventListener("click", () => {
+      state.lightsOn = !state.lightsOn; applyLights();
+      toast(state.lightsOn ? "Lampu kereta: NYALA" : "Lampu kereta: MATI", "border-yellow-400/60 text-yellow-300");
     });
-    document.getElementById("btnHorn").addEventListener("click", () => audio.horn(state.trainType));
-    document.getElementById("btnDoors").addEventListener("click", toggleDoors);
-    document.getElementById("btnLight").addEventListener("click", () => { state.headlightOn = !state.headlightOn; });
+    // Tombol Klakson: tekan & tahan bersuara terus, lepas berhenti
+    const btnHorn = document.getElementById("btnHorn");
+    btnHorn.addEventListener("pointerdown", e => { e.preventDefault(); audio.startHorn(state.trainType); });
+    btnHorn.addEventListener("pointerup", () => audio.stopHorn());
+    btnHorn.addEventListener("pointerleave", () => audio.stopHorn());
+    btnHorn.addEventListener("pointercancel", () => audio.stopHorn());
+    window.addEventListener("pointerup", () => audio.stopHorn());
+    document.getElementById("btnDoors").addEventListener("click", () => {
+      if (state.trainType !== "krl") return;
+      if (Math.abs(state.speed) > 1.5) return;
+      state.doorsOpen = !state.doorsOpen;
+      if (state.doorsOpen) {
+        audio.chime();
+        const t = STATIONS[state.nextSt];
+        if (t && Math.abs(wrapS(state.s - t.s)) < 48) {
+          state.score += 1000; state.currSt = state.nextSt; state.nextSt = (state.nextSt + 1) % STATIONS.length;
+          toast(`Tiba di ${t.name}! (+1000)`, "border-amber-400 text-amber-300");
+        }
+      }
+    });
 
     window.addEventListener("keydown", e => {
-      if (!state.started) return;
       const k = e.key.toLowerCase();
-      if (k === "h" || k === " ") { e.preventDefault(); audio.horn(state.trainType); return; }
-      if (k === "c") { document.getElementById("btnCamera").click(); return; }
-      if (state.mode === "npc") return;
-      if (k === "w" || e.key === "ArrowUp") {
-        if (!state.doorsOpen) { state.braking = false; state.notch = Math.min(8, state.notch + 1); document.getElementById("throttleSlider").value = state.notch; }
-      } else if (k === "s" || e.key === "ArrowDown") {
-        state.notch = Math.max(0, state.notch - 1); document.getElementById("throttleSlider").value = state.notch;
-      } else if (k === "b") { document.getElementById("btnBrake").click(); }
-      else if (k === "r") { toggleReverser(); }
-      else if (k === "p") { toggleDoors(); }
+      if (k === "escape") { togglePause(); return; }
+      if (!state.started || state.paused) return;
+      if (k === "h" || k === " ") { e.preventDefault(); if (!e.repeat) audio.startHorn(state.trainType); }
+      else if (k === "c") document.getElementById("btnCamera").click();
+      else if (state.mode === "masinis") {
+        if (k === "w" || e.key === "ArrowUp") { state.braking = false; state.notch = Math.min(8, state.notch + 1); document.getElementById("throttleSlider").value = state.notch; }
+        else if (k === "s" || e.key === "ArrowDown") { state.notch = Math.max(0, state.notch - 1); document.getElementById("throttleSlider").value = state.notch; }
+        else if (k === "b") document.getElementById("btnBrake").click();
+        else if (k === "r") document.getElementById("btnRev").click();
+        else if (k === "p" && state.trainType === "krl") document.getElementById("btnDoors").click();
+      }
     });
-    renderer.domElement.addEventListener("pointerdown", e => { state.dragging = true; state.lastX = e.clientX; state.lastY = e.clientY; });
-    window.addEventListener("pointerup", () => { state.dragging = false; });
-    window.addEventListener("pointermove", e => {
-      if (!state.dragging || state.camMode !== "follow") return;
-      state.orbitYaw -= (e.clientX - state.lastX) * 0.006;
-      state.orbitPitch = Math.max(0.08, Math.min(0.65, state.orbitPitch + (e.clientY - state.lastY) * 0.005));
-      state.lastX = e.clientX; state.lastY = e.clientY;
+    window.addEventListener("keyup", e => {
+      const k = e.key.toLowerCase();
+      if (k === "h" || k === " ") audio.stopHorn();
     });
+
+    window.addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      if (k === "escape") { togglePause(); return; }
+      if (!state.started || state.paused) return;
+      if (k === "h" || k === " ") { e.preventDefault(); audio.horn(state.trainType); }
+      else if (k === "c") document.getElementById("btnCamera").click();
+      else if (state.mode === "masinis") {
+        if (k === "w" || e.key === "ArrowUp") { state.braking = false; state.notch = Math.min(8, state.notch + 1); document.getElementById("throttleSlider").value = state.notch; }
+        else if (k === "s" || e.key === "ArrowDown") { state.notch = Math.max(0, state.notch - 1); document.getElementById("throttleSlider").value = state.notch; }
+        else if (k === "b") document.getElementById("btnBrake").click();
+        else if (k === "r") document.getElementById("btnRev").click();
+        else if (k === "p") document.getElementById("btnDoors").click();
+      }
+    });
+
+    // Pointer Events responsif (drag orbit + pinch-to-zoom 2 jari)
+    const pointers = new Map();
+    let lastPinchDist = null;
+    renderer.domElement.addEventListener("pointerdown", e => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const pts = [...pointers.values()];
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+    renderer.domElement.addEventListener("pointermove", e => {
+      if (!pointers.has(e.pointerId)) return;
+      const prev = pointers.get(e.pointerId);
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const pts = [...pointers.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinchDist) state.orbitDist = Math.max(12, Math.min(44, state.orbitDist - (dist - lastPinchDist) * 0.08));
+        lastPinchDist = dist;
+      } else if (state.camMode === "follow") {
+        state.orbitYaw -= dx * 0.008;
+        state.orbitPitch = Math.max(0.08, Math.min(0.68, state.orbitPitch + dy * 0.006));
+      }
+    });
+    const endPtr = e => { pointers.delete(e.pointerId); if (pointers.size < 2) lastPinchDist = null; };
+    window.addEventListener("pointerup", endPtr); window.addEventListener("pointercancel", endPtr);
+
     window.addEventListener("resize", () => {
       camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
     /* =========================================================================
-       9. ZERO-GC ULTRA-SMOOTH ANIMATION LOOP + LIVE FPS COUNTER
+       10. MAIN LOOP (OPTIMIZED 60 FPS)
     ========================================================================= */
-    const _camTarget = new THREE.Vector3();
-    const _headSp = { x: 0, z: 0, tx: 0, tz: 0, rx: 0, rz: 0, yaw: 0 };
-    const _tmpSp = { x: 0, z: 0, tx: 0, tz: 0, rx: 0, rz: 0, yaw: 0 };
-    let lastTime = performance.now(), fpsFrames = 0, fpsLast = lastTime;
-
+    let lastTime = performance.now(), fpsFrames = 0, fpsAcc = 0;
     function animate(now) {
       requestAnimationFrame(animate);
       const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
 
-      // Live FPS Counter
-      fpsFrames++;
-      if (now - fpsLast >= 500) {
-        const fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
-        const el = document.getElementById("fpsBadge");
-        el.textContent = `${fps} FPS`;
-        el.className = `glass font-mono-tech text-[10px] font-bold px-2 py-1.5 rounded-xl ${fps >= 45 ? "text-emerald-400" : (fps >= 28 ? "text-amber-400" : "text-rose-400")}`;
-        fpsFrames = 0; fpsLast = now;
+      fpsFrames++; fpsAcc += dt;
+      if (fpsAcc >= 0.5) {
+        document.getElementById("fpsCounter").textContent = Math.round(fpsFrames / fpsAcc);
+        fpsFrames = 0; fpsAcc = 0;
       }
 
-      const spec = TRAIN_SPECS[state.trainType];
-      const cullDist = QUALITY_CFG[state.quality].cullDist;
+      if (state.paused) { renderer.render(scene, camera); return; }
 
-      // AI Auto-Pilot
+      const spec = TRAIN_SPECS[state.trainType];
       if (state.started && state.mode === "npc") {
         const target = STATIONS[state.nextSt];
-        const npcText = document.getElementById("npcText");
-        if (target) {
-          if (state.npcDwell > 0) {
-            state.npcDwell -= dt;
-            npcText.textContent = `AI: Berhenti di ${STATIONS[state.currSt].name} (${Math.ceil(state.npcDwell)} dtk)...`;
-            if (state.npcDwell <= 0) { state.doorsOpen = false; state.braking = false; state.reverser = 1; audio.horn(state.trainType); }
-          } else {
-            const dist = target.s - state.s;
-            CROSSING_SS.forEach(cs => { if (!state.hornedCrossings.has(cs) && state.s < cs && cs - state.s < 90) { state.hornedCrossings.add(cs); audio.horn(state.trainType); } });
-            if (dist <= 3 && Math.abs(state.speed) < 2.2) {
-              state.speed = 0; state.notch = 0; state.braking = true; toggleDoors(); state.npcDwell = 3.5;
-            } else if (dist < 140) {
-              state.notch = 0; state.braking = state.speed > Math.max(8, dist * 0.35);
-              npcText.textContent = `AI: Masuk Stasiun ${target.name}.`;
-            } else { state.notch = 6; state.braking = false; npcText.textContent = `AI: Melaju menuju Stasiun ${target.name}.`; }
-          }
+        const dist = wrapS(target.s - state.s);
+        if (state.npcDwell > 0) {
+          state.npcDwell -= dt;
+          if (state.npcDwell <= 0) { state.doorsOpen = false; state.braking = false; audio.horn(state.trainType); }
+        } else if (dist < 6 && state.speed < 2) {
+          state.speed = 0; state.notch = 0; state.braking = true; state.doorsOpen = true; state.npcDwell = 3;
+          state.score += 500; state.currSt = state.nextSt; state.nextSt = (state.nextSt + 1) % STATIONS.length;
+        } else if (dist < 110) {
+          state.notch = 0; state.braking = state.speed > Math.max(8, dist * 0.35);
+          document.getElementById("npcText").textContent = `AI: Masuk Stasiun ${target.name}`;
+        } else {
+          state.notch = 6; state.braking = false;
+          document.getElementById("npcText").textContent = `AI: Menuju ${target.name} (${Math.round(dist)} m)`;
         }
       }
 
-      // Physics
       if (state.doorsOpen) { state.speed = 0; state.notch = 0; }
       else if (state.emergency) { state.speed = Math.max(0, state.speed - spec.emerg * 9 * dt); if (state.speed === 0) state.emergency = false; }
       else if (state.braking) { state.speed = Math.max(0, state.speed - spec.brake * 7 * dt); }
-      else if (state.notch > 0 && state.reverser !== 0) {
+      else if (state.notch > 0) {
         const tgt = (state.notch / 8) * spec.maxSpeed;
         state.speed = state.speed < tgt ? Math.min(tgt, state.speed + spec.accel * state.notch * 3.8 * dt) : Math.max(tgt, state.speed - 1.2 * dt);
       } else { state.speed = Math.max(0, state.speed - 1.4 * dt); }
 
-      const deltaS = (state.speed * 0.28) * dt * (state.reverser === -1 ? -1 : 1);
-      state.s = Math.max(25, Math.min(totalLength - 40, state.s + deltaS));
-      const sway = state.speed > 5 ? Math.sin(now * 0.015) * 0.02 : 0;
-      positionConsist(playerConsist, state.s, 0, false, sway);
-
-      // Animate wheels, steam rods & KRL sliding doors
-      for (let i = 0; i < playerConsist.wheels.length; i++) playerConsist.wheels[i].rotation.x += deltaS * 1.4;
-      if (playerConsist.rods.length) {
-        const a = state.s * 1.4;
-        for (let i = 0; i < playerConsist.rods.length; i++) {
-          playerConsist.rods[i].position.y = 0.72 + Math.sin(a) * 0.22;
-          playerConsist.rods[i].position.z = 0.8 + Math.cos(a) * 0.22;
-        }
-      }
-      if (playerConsist.doors.length) {
-        const openOff = state.doorsOpen ? 0.55 : 0;
+      const deltaS = (state.speed * 0.28) * dt * state.reverser;
+      state.s = wrapS(state.s + deltaS);
+      positionConsist(playerConsist, state.s, 0, false, state.speed > 5 ? Math.sin(now * 0.015) * 0.02 : 0);
+      for (let i = 0; i < playerConsist.wheels.length; i++) playerConsist.wheels[i].rotation.x += deltaS * 1.3;
+      if (playerConsist.doors && playerConsist.doors.length) {
+        const doorTarget = state.doorsOpen ? 0.56 : 0;
         for (let i = 0; i < playerConsist.doors.length; i++) {
           const d = playerConsist.doors[i];
-          const tz = d.userData.baseZ + (d.userData.baseZ > 0 ? openOff : -openOff);
-          d.position.z += (tz - d.position.z) * Math.min(1, dt * 6);
+          const tz = d.baseZ + d.slideDir * doorTarget;
+          d.mesh.position.z += (tz - d.mesh.position.z) * Math.min(1, dt * 5);
         }
       }
+      if (playerConsist.rods.length) {
+        const a = state.s * 1.3;
+        playerConsist.rods.forEach(r => { r.position.y = 0.72 + Math.sin(a) * 0.22; r.position.z = 0.8 + Math.cos(a) * 0.22; });
+      }
 
-      // Opposite-direction NPC train
-      npcS -= 16 * dt; if (npcS < state.s - 200) npcS = Math.min(totalLength - 60, state.s + 460);
+      npcS = wrapS(npcS - 14 * dt);
       positionConsist(npcConsist, npcS, 5.2, true, 0);
 
-      // River texture scroll
-      waterTex.offset.y += dt * 0.35;
+      let nearCrossing = false; const blink = Math.floor(now / 280) % 2 === 0;
+      crossingGates.forEach(cg => {
+        const d = Math.min(wrapS(state.s - cg.s), wrapS(cg.s - state.s));
+        const closed = d < 90; if (closed) nearCrossing = true;
+        cg.pivots.forEach(p => { p.rotation.x += ((closed ? 0 : -Math.PI / 2.2) - p.rotation.x) * Math.min(1, dt * 4); });
+        cg.lamps.forEach((l, i) => l.material.color.setHex(closed && (i === 0 ? blink : !blink) ? 0xff1111 : 0x450a0a));
+      });
 
-      // Dual-sided crossing gates closing across the ROAD
-      let nearCrossing = false;
-      const blink = Math.floor(now / 280) % 2 === 0;
-      for (let i = 0; i < crossingGates.length; i++) {
-        const cg = crossingGates[i];
-        const closed = Math.abs(state.s - cg.s) < 95;
-        if (closed) nearCrossing = true;
-        const targetRot = closed ? 0 : Math.PI / 2.2;
-        cg.gL.pivot.rotation.x += (targetRot - cg.gL.pivot.rotation.x) * Math.min(1, dt * 4);
-        cg.gR.pivot.rotation.x += (targetRot - cg.gR.pivot.rotation.x) * Math.min(1, dt * 4);
-        cg.gL.lamp.material.color.setHex(closed && blink ? 0xff1111 : 0x450a0a);
-        cg.gR.lamp.material.color.setHex(closed && !blink ? 0xff1111 : 0x450a0a);
-      }
+      vehicles.forEach(v => {
+        const stop = crossingGates.some(cg => {
+          const td = Math.min(wrapS(state.s - cg.s), wrapS(cg.s - state.s));
+          const vd = Math.min(wrapS(v.s - cg.s), wrapS(cg.s - v.s));
+          return td < 90 && vd < 16;
+        });
+        if (!stop) v.s = wrapS(v.s + v.speed * v.dir * dt);
+        const vp = sampleLUT(v.s, v.lat, _tmp);
+        v.mesh.position.set(vp.x, 0, vp.z); v.mesh.rotation.y = vp.yaw + (v.dir === -1 ? Math.PI : 0);
+      });
 
-      // NPC Vehicles with distance culling
-      for (let i = 0; i < vehicles.length; i++) {
-        const v = vehicles[i];
-        const stopGate = crossingGates.some(cg => Math.abs(state.s - cg.s) < 95 && Math.abs(v.s - cg.s) < 16);
-        if (!stopGate) {
-          v.s += v.speed * v.dir * dt;
-          if (v.s > totalLength - 60) v.s = 60;
-          if (v.s < 60) v.s = totalLength - 60;
-        }
-        const near = Math.abs(v.s - state.s) < cullDist;
-        v.mesh.visible = near;
-        if (near) {
-          sampleTrack(v.s, v.lat, _tmpSp);
-          v.mesh.position.set(_tmpSp.x, 0, _tmpSp.z);
-          v.mesh.rotation.y = _tmpSp.yaw + (v.dir === -1 ? Math.PI : 0);
-        }
-      }
-
-      // Instanced Pedestrians
-      for (let i = 0; i < peds.length; i++) {
-        const p = peds[i];
-        p.s += p.speed * p.dir * dt;
-        if (p.s > totalLength - 60) p.s = 60;
-        if (p.s < 60) p.s = totalLength - 60;
-        sampleTrack(p.s, p.lat, _tmpSp);
-        dummy.position.set(_tmpSp.x, 0.78, _tmpSp.z); dummy.rotation.set(0, _tmpSp.yaw, 0); dummy.updateMatrix();
-        pedInst.setMatrixAt(i, dummy.matrix);
-      }
-      pedInst.instanceMatrix.needsUpdate = true;
-
-      // Rain Streaks
-      sampleTrack(state.s, 0, _headSp);
+      const head = sampleLUT(state.s, 0, _tmp);
       if (state.weather === "hujan") {
-        rainSystem.position.set(_headSp.x, 0, _headSp.z);
+        rainLines.position.set(head.x, 0, head.z);
         const rp = rainGeo.attributes.position.array;
         for (let i = 0; i < rainCount; i++) {
-          const idx = i * 6;
-          rp[idx + 1] -= 42 * dt; rp[idx + 4] -= 42 * dt;
-          if (rp[idx + 1] < 0) { rp[idx + 1] = 52; rp[idx + 4] = 49.6; }
+          rp[i * 6 + 1] -= 38 * dt; rp[i * 6 + 4] -= 38 * dt;
+          if (rp[i * 6 + 1] < 0) { rp[i * 6 + 1] = 44; rp[i * 6 + 4] = 41.4; }
         }
         rainGeo.attributes.position.needsUpdate = true;
       }
 
-      // Camera
       if (!state.started) {
-        const t = now * 0.00025;
-        camera.position.set(_headSp.x + Math.sin(t) * 18, 5.5, _headSp.z + Math.cos(t) * 18);
-        camera.lookAt(_headSp.x, 2.2, _headSp.z);
+        const t = now * 0.00028;
+        camera.position.set(head.x + Math.sin(t) * 19, 5.2, head.z + Math.cos(t) * 19);
+        camera.lookAt(head.x, 2.2, head.z);
       } else if (state.camMode === "cab") {
-        camera.position.set(_headSp.x + _headSp.tx * 6.4, 3.25, _headSp.z + _headSp.tz * 6.4);
-        camera.lookAt(_headSp.x + _headSp.tx * 55, 2.2, _headSp.z + _headSp.tz * 55);
+        camera.position.set(head.x + head.tx * 6.4, 3.25, head.z + head.tz * 6.4);
+        camera.lookAt(head.x + head.tx * 55, 2.2, head.z + head.tz * 55);
+      } else if (state.camMode === "side") {
+        camera.position.set(head.x - head.rx * 16, 3.6, head.z - head.rz * 16);
+        camera.lookAt(head.x, 2.2, head.z);
       } else if (state.camMode === "passenger") {
-        sampleTrack(state.s - 15.2, 0, _tmpSp);
-        camera.position.set(_tmpSp.x + _tmpSp.rx * 1.4, 2.65, _tmpSp.z + _tmpSp.rz * 1.4);
-        camera.lookAt(_headSp.x + _headSp.tx * 35, 2.2, _headSp.z + _headSp.tz * 35);
-      } else if (state.camMode === "drone") {
-        camera.position.set(_headSp.x - _headSp.rx * 28, 16, _headSp.z - _headSp.rz * 28);
-        camera.lookAt(_headSp.x, 2.2, _headSp.z);
+        const cs = sampleLUT(state.s - 15.6, 0, _tmp);
+        camera.position.set(cs.x + cs.rx * 1.35, 2.65, cs.z + cs.rz * 1.35);
+        camera.lookAt(head.x + head.tx * 35, 2.2, head.z + head.tz * 35);
       } else {
-        const dist = 20, ang = _headSp.yaw + Math.PI + state.orbitYaw;
-        _camTarget.set(
-          _headSp.x + Math.sin(ang) * Math.cos(state.orbitPitch) * dist,
-          2.6 + Math.sin(state.orbitPitch) * dist,
-          _headSp.z + Math.cos(ang) * Math.cos(state.orbitPitch) * dist
+        const ang = head.yaw + Math.PI + state.orbitYaw;
+        camera.position.set(
+          head.x + Math.sin(ang) * Math.cos(state.orbitPitch) * state.orbitDist,
+          2.6 + Math.sin(state.orbitPitch) * state.orbitDist,
+          head.z + Math.cos(ang) * Math.cos(state.orbitPitch) * state.orbitDist
         );
-        camera.position.lerp(_camTarget, Math.min(1, dt * 8));
-        camera.lookAt(_headSp.x, 2.2, _headSp.z);
+        camera.lookAt(head.x, 2.2, head.z);
       }
 
-      // Audio
       audio.stepMusic(Math.min(1, Math.abs(state.speed) / 120), dt);
       audio.updateLoops(state.trainType, state.speed, state.braking, state.emergency, state.weather, nearCrossing, dt);
 
-      // HUD
       if (state.started) {
-        const target = STATIONS[state.nextSt] || STATIONS[STATIONS.length - 1];
+        const t = STATIONS[state.nextSt], dist = Math.round(wrapS(t.s - state.s));
         document.getElementById("hudSpeed").textContent = Math.round(state.speed);
         document.getElementById("hudNotch").textContent = `${state.notch}/8`;
         document.getElementById("hudScore").textContent = state.score;
+        document.getElementById("hudScoreAlt").textContent = state.score;
         document.getElementById("hudCurrSt").textContent = STATIONS[state.currSt].name;
-        document.getElementById("hudNextSt").textContent = target.name;
-        document.getElementById("hudDist").textContent = `${Math.max(0, Math.round(target.s - state.s))} m`;
+        document.getElementById("hudNextSt").textContent = t.name;
+        document.getElementById("hudDist").textContent = `${dist} m`;
+        document.getElementById("hudCurrStM").textContent = STATIONS[state.currSt].name;
+        document.getElementById("hudNextStM").textContent = t.name;
+        document.getElementById("hudDistM").textContent = `${dist} m`;
+        document.getElementById("hudRouteBar").style.width = `${Math.round((state.s / totalLength) * 100)}%`;
         const dEl = document.getElementById("hudDoors");
         dEl.textContent = state.doorsOpen ? "BUKA" : "TUTUP";
         dEl.className = state.doorsOpen ? "font-bold text-emerald-400" : "font-bold text-rose-400";
-        const pct = Math.max(0, Math.min(100, ((state.s - STATIONS[0].s) / (STATIONS[STATIONS.length - 1].s - STATIONS[0].s)) * 100));
-        document.getElementById("hudRouteBar").style.width = `${pct}%`;
       }
-
       renderer.render(scene, camera);
     }
-
     window.onload = () => requestAnimationFrame(animate);
   </script>
 </body>
